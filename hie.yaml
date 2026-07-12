@@ -1,0 +1,16 @@
+cradle:
+  multi:
+    # - path: "ignore/"
+    #   config: {cradle: {none: }}
+
+    - path: "src"
+      config: {cradle: {cabal: {component: "lib:clifford"}}}
+
+    - path: "app"
+      config: {cradle: {cabal: {component: "clifford:clifford-exe"}}}
+
+    - path: "test"
+      config: {cradle: {cabal: {component: "clifford:clifford-test"}}}
+
+    - path: "bench"
+      config: {cradle: {cabal: {component: "clifford:clifford-bench"}}}

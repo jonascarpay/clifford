@@ -1,0 +1,80 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - master
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+
+  nix-build:
+    name: Nix build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: cachix/install-nix-action@v31
+      - name: Build dependencies
+        run: nix develop --command ghc --version
+      - name: Build clifford
+        run: nix build -L
+      - name: Build clifford shell
+        run: nix build -L '.#devShells.x86_64-linux.default'
+
+  lint:
+    name: Lint & format
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: cachix/install-nix-action@v31
+      - name: Check formatting (ormolu)
+        run: nix develop --command ormolu --mode check $(git ls-files '*.hs')
+      - name: Lint (hlint)
+        run: nix develop --command hlint .
+
+  stack-build:
+    name: Stack ${{ matrix.resolver }} on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        resolver: [ nightly, lts-24, lts-23, lts-22, lts-21, lts-20 ]
+        os: [ macos-latest, ubuntu-latest ]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: haskell-actions/setup@v2
+        with:
+          enable-stack: true
+      ## For some reason, stack caching seems to be very brittle, and cause a lot of build failures.
+      ## I haven't investigated very thoroughly what to best do about this, but for now, I'm just not caching stack builds.
+      - run: stack init --resolver ${{ matrix.resolver }}
+      - run: stack build --resolver ${{ matrix.resolver }} --only-dependencies
+      - run: stack build --resolver ${{ matrix.resolver }}
+      - run: stack build --resolver ${{ matrix.resolver }} --haddock --test --bench --no-run-benchmarks
+
+  cabal-build:
+    name: Cabal with GHC ${{ matrix.ghc }} on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        ghc: [ '9.2', '9.4', '9.6', '9.8', '9.10', '9.12', '9.14' ]
+        os: [ ubuntu-latest, macos-latest ]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: haskell-actions/setup@v2
+        with:
+          ghc-version: ${{ matrix.ghc }}
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cabal
+            dist-newstyle
+          key: cabal-cache-${{ matrix.os }}-${{ matrix.ghc }}-${{ hashFiles('**/*.cabal') }}
+      - run: cabal build --only-dependencies
+      - run: cabal build
+      - run: cabal test --test-show-details=direct
