@@ -39,16 +39,20 @@ common common-options
 library
   import:          common-options
   hs-source-dirs:  src
-  exposed-modules: Lib
-  build-depends:
-    , containers
-    , mtl
+  exposed-modules:
+    Clifford.Multivector
+    Clifford.Signature
+
+  build-depends:    linear
 
 executable clifford-exe
   import:         common-options
   hs-source-dirs: app
   main-is:        Main.hs
-  build-depends:  clifford
+  build-depends:
+    , clifford
+    , linear
+
   ghc-options:    -threaded -rtsopts -with-rtsopts=-N
 
 test-suite clifford-test

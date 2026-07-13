@@ -1,4 +1,4 @@
-import Lib
+module Main (main) where
 
 main :: IO ()
-main = putStrLn "heyyyyyyyyyyyyyyyyyyyy"
+main = putStrLn "no benchmarks yet"
