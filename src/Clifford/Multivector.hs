@@ -11,7 +11,9 @@ module Clifford.Multivector
   )
 where
 
-import Clifford.Signature (Signature (..))
+import Clifford.Algebra (Algebra (..))
+import Clifford.Signature (KnownMetric (..), Metric (..), Signature (..))
+import Data.Proxy (Proxy (..))
 import Linear.Vector (Additive (..))
 
 -- | A multivector in a Clifford algebra of a given 'Signature'.
@@ -70,3 +72,45 @@ instance (Additive (MV σs)) => Additive (MV (σ :* σs)) where
   zero = zero :+ zero
   liftI2 = liftMV2
   liftU2 = liftMV2
+
+-- Algebra
+
+gradeMap :: forall σs a b. (Int -> a -> b) -> MV σs a -> MV σs b
+gradeMap f = go 0
+  where
+    go :: forall σs'. Int -> MV σs' a -> MV σs' b
+    go grade (Scalar a) = Scalar (f grade a)
+    go !grade (a :+ b) = go grade a :+ go (succ grade) b
+
+hat :: (Num a) => MV σs a -> MV σs a
+hat = gradeMap $ \n a -> if even n then a else negate a
+
+instance Algebra Scalar where
+  unital = Scalar
+  mult (Scalar a) (Scalar b) = Scalar (a * b)
+
+instance (Algebra (MV σs), KnownMetric σ) => Algebra (MV (σ :* σs)) where
+  unital a = unital a :+ zero
+  mult (a :+ b) (c :+ d) = case metricVal (Proxy @σ) of
+    -- (a :+ eb) (c :+ ed)
+    -- ac + ebc + aed + ebed
+    -- ac + ebc + ea'd + σb'd
+    -- (ac + σb'd) :+ e(bc + a'd)
+    Positive -> (ac + bd) :+ (bc + ad)
+    Degenerate -> ac :+ (bc + ad)
+    Negative -> (ac - bd) :+ (bc + ad)
+    where
+      ac = mult a c
+      bd = mult (hat b) d
+      bc = mult b c
+      ad = mult (hat a) d
+
+-- Num
+instance (Num a, Algebra (MV σs)) => Num (MV σs a) where
+  (+) = (^+^)
+  (-) = (^-^)
+  (*) = mult
+  negate = fmap negate
+  abs = fmap abs
+  signum = fmap signum
+  fromInteger = unital . fromInteger

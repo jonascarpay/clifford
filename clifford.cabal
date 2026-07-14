@@ -15,6 +15,7 @@ tested-with:
    || ==9.10.3
    || ==9.12.4
    || ==9.14.1
+
 extra-doc-files:
   CHANGELOG.md
   README.md
@@ -43,7 +44,7 @@ library
     Clifford.Multivector
     Clifford.Signature
 
-  build-depends:    linear
+  build-depends:   linear
 
 executable clifford-exe
   import:         common-options
@@ -51,6 +52,7 @@ executable clifford-exe
   main-is:        Main.hs
   build-depends:
     , clifford
+    , lens
     , linear
 
   ghc-options:    -threaded -rtsopts -with-rtsopts=-N
@@ -61,9 +63,9 @@ test-suite clifford-test
   hs-source-dirs: test
   main-is:        Spec.hs
   build-depends:
+    , clifford
     , hspec
     , HUnit
-    , clifford
     , QuickCheck
 
   ghc-options:    -threaded -rtsopts -with-rtsopts=-N
@@ -74,7 +76,7 @@ benchmark clifford-bench
   hs-source-dirs: bench
   main-is:        Main.hs
   build-depends:
-    , criterion
     , clifford
+    , criterion
 
   ghc-options:    -threaded -rtsopts -with-rtsopts=-N
