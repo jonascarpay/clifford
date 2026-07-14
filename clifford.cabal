@@ -46,6 +46,7 @@ library
     Clifford.Polynomial
     Clifford.Signature
     Clifford.SymbolicMultivector
+    Clifford.Util
 
   build-depends:
     , containers

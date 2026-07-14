@@ -3,6 +3,7 @@
 module Clifford.Polynomial (Polynomial, pvar, pevaluate, plist) where
 
 import Clifford.Algebra (Algebra (..))
+import Clifford.Util (toSuper)
 import Data.Map (Map)
 import Data.Map qualified as Map
 import Data.String (IsString (..))
@@ -17,6 +18,17 @@ instance (Ord var) => Semigroup (Monomial var) where
 
 instance (Ord var) => Monoid (Monomial var) where
   mempty = Monomial Map.empty
+
+instance (Show var) => Show (Monomial var) where
+  showsPrec d (Monomial vars) = case Map.toList vars of
+    [] -> showString "1"
+    [factor] -> showFactor d factor
+    factors -> showParen (d > 7) $ joinS (showChar ' ') (fmap (showFactor 8) factors)
+
+showFactor :: (Show var) => Int -> (var, Int) -> ShowS
+showFactor d (var, 1) = showsPrec d var
+showFactor d (var, pow) =
+  showParen (d > 8) $ showsPrec 9 var . showString (fmap toSuper (show pow))
 
 ppVar :: var -> Monomial var
 ppVar v = Monomial $ Map.singleton v 1
@@ -65,3 +77,18 @@ instance (Eq coeff, Ord var, Num coeff) => Num (Polynomial var coeff) where
   fromInteger = reduce . unital . fromInteger
   abs = error "not implemented"
   signum = error "not implemented"
+
+instance (Show var, Show coeff) => Show (Polynomial var coeff) where
+  showsPrec d (Poly terms) = case Map.toList terms of
+    [] -> showString "0"
+    [term] -> showTerm d term
+    ts -> showParen (d > 6) $ joinS (showString " + ") (fmap (showTerm 7) ts)
+
+showTerm :: (Show var, Show coeff) => Int -> (Monomial var, coeff) -> ShowS
+showTerm d (Monomial vars, coeff)
+  | Map.null vars = showsPrec d coeff
+  | otherwise = showParen (d > 7) $ showsPrec 7 coeff . showChar ' ' . showsPrec 7 (Monomial vars)
+
+-- Join a non-empty list of 'ShowS' with a separator.
+joinS :: ShowS -> [ShowS] -> ShowS
+joinS sep = foldr1 (\x y -> x . sep . y)

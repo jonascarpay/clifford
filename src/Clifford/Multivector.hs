@@ -15,7 +15,7 @@ where
 
 import Clifford.Algebra (Algebra (..), CliffordAlgebra (..))
 import Clifford.Signature (KnownMetric (..), Metric (..), Signature (..))
-import Control.Lens (Lens', view, (^.))
+import Control.Lens (Lens', view)
 import Data.Proxy (Proxy (..))
 import Data.String (IsString (..))
 import Linear.Vector (Additive (..))
@@ -43,6 +43,8 @@ deriving stock instance Functor (Multivector σs)
 deriving stock instance Foldable (Multivector σs)
 
 deriving stock instance Traversable (Multivector σs)
+
+deriving stock instance (Eq a) => Eq (Multivector σs a)
 
 -- Applicative --
 
