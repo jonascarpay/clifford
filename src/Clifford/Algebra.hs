@@ -12,3 +12,5 @@ class (Additive f) => Algebra f where
 
 class (Algebra f) => CliffordAlgebra f where
   basis :: (Num a) => [f a]
+  lcontr :: (Num a) => f a -> f a -> f a
+  rcontr :: (Num a) => f a -> f a -> f a

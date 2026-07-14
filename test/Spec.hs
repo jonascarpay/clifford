@@ -2,13 +2,12 @@
 
 module Main (main) where
 
-import Clifford.Algebra (Algebra)
 import Clifford.Multivector (Multivector, dual, rev, undual, wedge)
 import Clifford.Polynomial (Polynomial, pvar)
-import Clifford.Signature (KnownMetric, Metric (..), Signature (..))
+import Clifford.Signature (Metric (..), Signature (..))
 import Data.Foldable (for_)
 import Data.Traversable (mapAccumL)
-import Linear.Vector (basis)
+import Linear qualified
 import Test.Hspec
 
 type Var = (Int, Int)
@@ -65,7 +64,7 @@ main = hspec $ do
   -- This is metric-sensitive
   describe "dual" $
     it "satisfies m * dual m == i for every basis blade" $ do
-      let blades = basis :: [PGA2D]
+      let blades = Linear.basis :: [PGA2D]
           i = last blades
       for_ blades $ \m ->
         m * dual m `shouldBe` i
@@ -73,7 +72,7 @@ main = hspec $ do
     it "inverts the dual" $ do
       undual (dual a) `shouldBe` a
     it "satisfies undual m * m == i for every basis blade" $ do
-      let blades = basis :: [PGA2D]
+      let blades = Linear.basis :: [PGA2D]
           i = last blades
       for_ blades $ \m ->
         undual m * m `shouldBe` i

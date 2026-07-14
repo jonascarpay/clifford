@@ -169,9 +169,28 @@ instance (Num a, Algebra (MV σs)) => Num (MV σs a) where
 
 instance CliffordAlgebra Scalar where
   basis = []
+  lcontr (Scalar a) (Scalar b) = Scalar (a * b)
+  rcontr (Scalar a) (Scalar b) = Scalar (a * b)
 
 instance (CliffordAlgebra (MV σs), KnownMetric σ) => CliffordAlgebra (MV (σ :* σs)) where
   basis = (zero :+ unital 1) : fmap (:+ zero) basis
+  lcontr (a :+ b) (c :+ d) = case metricVal (Proxy @σ) of
+    Positive -> (ac + bd) :+ ad
+    Degenerate -> ac :+ ad
+    Negative -> (ac - bd) :+ ad
+    where
+      ac = lcontr a c
+      bd = lcontr (hat b) d
+      ad = lcontr (hat a) d
+
+  rcontr (a :+ b) (c :+ d) = case metricVal (Proxy @σ) of
+    Positive -> (ac + bd) :+ bc
+    Degenerate -> ac :+ bc
+    Negative -> (ac - bd) :+ bc
+    where
+      ac = rcontr a c
+      bd = rcontr (hat b) d
+      bc = rcontr b c
 
 -- Show
 
@@ -179,10 +198,10 @@ toBasisList :: forall σs a. (Num a, Eq a) => Multivector σs a -> [(a, [Int])]
 toBasisList = go [] [] 0
   where
     go :: forall σs'. [Int] -> [(a, [Int])] -> Int -> Multivector σs' a -> [(a, [Int])]
-    go grades tail _ (Scalar a) = if a == 0 then tail else (a, reverse grades) : tail
-    go grades tail grade (a :+ b) =
+    go grades k _ (Scalar a) = if a == 0 then k else (a, reverse grades) : k
+    go grades k grade (a :+ b) =
       let grade' = succ grade
-       in go grades (go (grade : grades) tail grade' b) grade' a
+       in go grades (go (grade : grades) k grade' b) grade' a
 
 instance (Eq a, Num a, Show a) => Show (Multivector σs a) where
   show mv = show (toBasisList mv)
