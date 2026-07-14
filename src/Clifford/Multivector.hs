@@ -6,14 +6,14 @@
 
 module Clifford.Multivector
   ( Multivector (..),
-    MV,
-    Scalar,
+    toBasisList,
   )
 where
 
 import Clifford.Algebra (Algebra (..), CliffordAlgebra (..))
 import Clifford.Signature (KnownMetric (..), Metric (..), Signature (..))
 import Data.Proxy (Proxy (..))
+import Data.String (IsString (..))
 import Linear.Vector (Additive (..))
 
 -- | A multivector in a Clifford algebra of a given 'Signature'.
@@ -134,3 +134,6 @@ toBasisList = go [] [] 0
 
 instance (Eq a, Num a, Show a) => Show (Multivector σs a) where
   show mv = show (toBasisList mv)
+
+instance (Num a, Algebra (Multivector σs), IsString a) => IsString (Multivector σs a) where
+  fromString = unital . fromString
