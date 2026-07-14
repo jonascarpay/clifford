@@ -7,11 +7,15 @@
 module Clifford.Multivector
   ( Multivector (..),
     toBasisList,
+    rev,
+    normSquared,
+    wedge,
   )
 where
 
 import Clifford.Algebra (Algebra (..), CliffordAlgebra (..))
 import Clifford.Signature (KnownMetric (..), Metric (..), Signature (..))
+import Control.Lens (Lens', view, (^.))
 import Data.Proxy (Proxy (..))
 import Data.String (IsString (..))
 import Linear.Vector (Additive (..))
@@ -71,7 +75,7 @@ instance (Additive (MV σs)) => Additive (MV (σ :* σs)) where
   liftI2 = liftMV2
   liftU2 = liftMV2
 
--- Algebra
+-- operations
 
 gradeMap :: forall σs a b. (Int -> a -> b) -> MV σs a -> MV σs b
 gradeMap f = go 0
@@ -82,6 +86,31 @@ gradeMap f = go 0
 
 hat :: (Num a) => MV σs a -> MV σs a
 hat = gradeMap $ \n a -> if even n then a else negate a
+
+rev :: (Num a) => MV σs a -> MV σs a
+rev = gradeMap $ \n a -> if even (div n 2) then a else negate a
+
+normSquared :: (Num a, Algebra (MV σs)) => MV σs a -> a
+normSquared a = view _scalar (rev a * a)
+
+-- This is the same as treating every metric as degenerate
+wedge :: (Num a) => MV σs a -> MV σs a -> MV σs a
+wedge (Scalar a) (Scalar b) = Scalar (a * b)
+wedge (a :+ b) (c :+ d) = wedge a c :+ (liftMV2 (+) (wedge b c) (wedge (hat a) d))
+
+-- lenses
+
+_scalar :: forall σs a. Lens' (MV σs a) a
+_scalar = _scalar'
+  where
+    _scalar' :: forall f. (Functor f) => (a -> f a) -> MV σs a -> f (MV σs a)
+    _scalar' f = go
+      where
+        go :: forall σs'. MV σs' a -> f (MV σs' a)
+        go (Scalar a) = Scalar <$> f a
+        go (a :+ b) = (:+ b) <$> go a
+
+-- Algebra
 
 instance Algebra Scalar where
   unital = Scalar
