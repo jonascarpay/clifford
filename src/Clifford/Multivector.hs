@@ -11,7 +11,7 @@ module Clifford.Multivector
   )
 where
 
-import Clifford.Algebra (Algebra (..))
+import Clifford.Algebra (Algebra (..), CliffordAlgebra (..))
 import Clifford.Signature (KnownMetric (..), Metric (..), Signature (..))
 import Data.Proxy (Proxy (..))
 import Linear.Vector (Additive (..))
@@ -39,8 +39,6 @@ deriving stock instance Functor (Multivector σs)
 deriving stock instance Foldable (Multivector σs)
 
 deriving stock instance Traversable (Multivector σs)
-
-deriving stock instance (Show a) => Show (Multivector σs a)
 
 -- Applicative --
 
@@ -114,3 +112,25 @@ instance (Num a, Algebra (MV σs)) => Num (MV σs a) where
   abs = fmap abs
   signum = fmap signum
   fromInteger = unital . fromInteger
+
+-- CliffordAlgebra
+
+instance CliffordAlgebra Scalar where
+  basis = []
+
+instance (CliffordAlgebra (MV σs), KnownMetric σ) => CliffordAlgebra (MV (σ :* σs)) where
+  basis = (zero :+ unital 1) : fmap (:+ zero) basis
+
+-- Show
+
+toBasisList :: forall σs a. (Num a, Eq a) => Multivector σs a -> [(a, [Int])]
+toBasisList = go [] [] 0
+  where
+    go :: forall σs'. [Int] -> [(a, [Int])] -> Int -> Multivector σs' a -> [(a, [Int])]
+    go grades tail _ (Scalar a) = if a == 0 then tail else (a, reverse grades) : tail
+    go grades tail grade (a :+ b) =
+      let grade' = succ grade
+       in go grades (go (grade : grades) tail grade' b) grade' a
+
+instance (Eq a, Num a, Show a) => Show (Multivector σs a) where
+  show mv = show (toBasisList mv)

@@ -41,6 +41,7 @@ library
   import:          common-options
   hs-source-dirs:  src
   exposed-modules:
+    Clifford.Algebra
     Clifford.Multivector
     Clifford.Signature
 
