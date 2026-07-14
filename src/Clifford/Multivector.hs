@@ -10,6 +10,10 @@ module Clifford.Multivector
     rev,
     normSquared,
     wedge,
+    gradeProject,
+    dual,
+    undual,
+    regressive,
   )
 where
 
@@ -100,6 +104,21 @@ wedge :: (Num a) => MV σs a -> MV σs a -> MV σs a
 wedge (Scalar a) (Scalar b) = Scalar (a * b)
 wedge (a :+ b) (c :+ d) = wedge a c :+ (liftMV2 (+) (wedge b c) (wedge (hat a) d))
 
+gradeProject :: (Num a) => Int -> MV σs a -> MV σs a
+gradeProject grade = gradeMap $ \n a -> if grade == n then a else 0
+
+-- TODO can we do a single hat at the end?
+-- TODO what grades are and aren't flipped deserves further meditation
+dual :: (Num a) => MV σs a -> MV σs a
+dual (Scalar a) = Scalar a
+dual (a :+ b) = dual b :+ dual (hat a)
+
+undual :: (Num a) => MV σs a -> MV σs a
+undual = dual . dual . dual
+
+regressive :: (Num a) => MV σs a -> MV σs a -> MV σs a
+regressive a b = undual $ wedge (dual a) (dual b)
+
 -- lenses
 
 _scalar :: forall σs a. Lens' (MV σs a) a
@@ -120,6 +139,8 @@ instance Algebra Scalar where
 
 instance (Algebra (MV σs), KnownMetric σ) => Algebra (MV (σ :* σs)) where
   unital a = unital a :+ zero
+
+  -- TODO can we do a single hat at the end?
   mult (a :+ b) (c :+ d) = case metricVal (Proxy @σ) of
     -- (a :+ eb) (c :+ ed)
     -- ac + ebc + aed + ebed

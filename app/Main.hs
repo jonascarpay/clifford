@@ -3,7 +3,7 @@
 module Main (main) where
 
 import Clifford.Algebra
-import Clifford.Multivector (Multivector)
+import Clifford.Multivector (Multivector, rev)
 import Clifford.Signature (Metric (..), Signature (..))
 import Clifford.SymbolicMultivector (SymbolicMultivector, prettyPrint, printSmv)
 
