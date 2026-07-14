@@ -3,10 +3,10 @@
 module Main (main) where
 
 import Clifford.Multivector (Multivector, dual, rev, undual, wedge)
-import Clifford.Polynomial (Polynomial, pvar)
+import Clifford.Polynomial (Polynomial)
 import Clifford.Signature (Metric (..), Signature (..))
+import Clifford.SymbolicMultivector (generateGraded)
 import Data.Foldable (for_)
-import Data.Traversable (mapAccumL)
 import Linear qualified
 import Test.Hspec
 
@@ -15,15 +15,7 @@ type Var = (Int, Int)
 type TestMV σs = Multivector σs (Polynomial Var Int)
 
 generic :: forall σs. (Applicative (Multivector σs)) => Int -> TestMV σs
-generic namespace =
-  snd $
-    mapAccumL
-      (\n () -> (n + 1, pvar (namespace, n)))
-      (0 :: Int)
-      shape
-  where
-    shape :: Multivector σs ()
-    shape = pure ()
+generic namespace = generateGraded namespace (const True)
 
 -- | 2D projective geometric algebra: one degenerate and two positive
 -- generators, i.e. an 8-dimensional algebra.

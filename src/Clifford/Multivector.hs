@@ -14,6 +14,7 @@ module Clifford.Multivector
     dual,
     undual,
     regressive,
+    gradeMap,
   )
 where
 

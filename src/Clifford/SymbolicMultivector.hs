@@ -2,27 +2,40 @@ module Clifford.SymbolicMultivector
   ( SymbolicMultivector,
     prettyPrint,
     printSmv,
+    generate,
+    generateGraded,
   )
 where
 
-import Clifford.Multivector (Multivector, toBasisList)
-import Clifford.Polynomial (Polynomial, plist)
+import Clifford.Multivector (Multivector, gradeMap, toBasisList)
+import Clifford.Polynomial (Polynomial, plist, pvar)
 import Clifford.Util (toSub, toSuper)
+import Data.Traversable (mapAccumL)
 
-type SymbolicTerm = Polynomial String Int
+type SymbolicTerm namespace = Polynomial (namespace, Int) Int
 
-type SymbolicMultivector σs = Multivector σs SymbolicTerm
+type SymbolicMultivector namespace σs = Multivector σs (SymbolicTerm namespace)
 
-printSmv :: SymbolicMultivector σs -> IO ()
+generate :: (Ord namespace) => namespace -> Multivector σs Bool -> SymbolicMultivector namespace σs
+generate ns shape = snd $ mapAccumL (\n b -> if b then (succ n, pvar (ns, n)) else (n, 0)) 0 shape
+
+generateGraded ::
+  (Applicative (Multivector σs), Ord namespace) =>
+  namespace ->
+  (Int -> Bool) ->
+  SymbolicMultivector namespace σs
+generateGraded ns p = generate ns $ gradeMap (\grade () -> p grade) (pure ())
+
+printSmv :: (Ord namespace, Show namespace) => SymbolicMultivector namespace σs -> IO ()
 printSmv = putStrLn . prettyPrint
 
 -- | Render a symbolic multivector, e.g. @(3 a + 2 b²) e₀₁ - c e₃@.
-prettyPrint :: SymbolicMultivector σs -> String
+prettyPrint :: (Ord namespace, Show namespace) => SymbolicMultivector namespace σs -> String
 prettyPrint mv = case toBasisList mv of
   [] -> "0"
   terms -> joinSum (fmap showTerm terms)
 
-showTerm :: (SymbolicTerm, [Int]) -> String
+showTerm :: (Show namespace) => (SymbolicTerm namespace, [Int]) -> String
 showTerm (poly, []) = showPoly False poly
 showTerm (poly, indices) = case plist poly of
   [(1, [])] -> basis
@@ -31,7 +44,7 @@ showTerm (poly, indices) = case plist poly of
   where
     basis = "e" <> concatMap (fmap toSub . show) indices
 
-showPoly :: Bool -> SymbolicTerm -> String
+showPoly :: (Show namespace) => Bool -> SymbolicTerm namespace -> String
 showPoly inProduct poly = case plist poly of
   [] -> "0"
   [m] -> showMonomial m
@@ -48,12 +61,15 @@ joinSum (t : ts) = t <> concatMap step ts
     step ('-' : rest) = " - " <> rest
     step s = " + " <> s
 
-showMonomial :: (Int, [(String, Int)]) -> String
+showMonomial :: (Show namespace) => (Int, [((namespace, Int), Int)]) -> String
 showMonomial (coeff, []) = show coeff
 showMonomial (1, vars) = unwords (fmap showVar vars)
 showMonomial (-1, vars) = "-" <> unwords (fmap showVar vars)
 showMonomial (coeff, vars) = unwords (show coeff : fmap showVar vars)
 
-showVar :: (String, Int) -> String
-showVar (v, 1) = v
-showVar (v, p) = v <> fmap toSuper (show p)
+showVar :: (Show namespace) => ((namespace, Int), Int) -> String
+showVar (v, 1) = showVarName v
+showVar (v, p) = showVarName v <> fmap toSuper (show p)
+
+showVarName :: (Show namespace) => (namespace, Int) -> String
+showVarName (ns, i) = show ns <> fmap toSub (show i)
