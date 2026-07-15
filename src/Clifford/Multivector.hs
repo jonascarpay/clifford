@@ -21,12 +21,15 @@ module Clifford.Multivector
     (\/),
     meet,
     join,
+    splitGrades,
+    Grades (..),
   )
 where
 
 import Clifford.Algebra (Algebra (..), CliffordAlgebra (..))
 import Clifford.Signature (KnownMetric (..), Metric (..), Signature (..))
-import Control.Lens (Lens', view)
+import Control.Lens (Lens', under, view)
+import Data.List.NonEmpty (NonEmpty)
 import Data.Proxy (Proxy (..))
 import Data.String (IsString (..))
 import Linear.Vector (Additive (..))
@@ -240,3 +243,22 @@ instance (Eq a, Num a, Show a) => Show (Multivector σs a) where
 
 instance (Num a, Algebra (Multivector σs), IsString a) => IsString (Multivector σs a) where
   fromString = unital . fromString
+
+data Grades σs a where
+  G0 :: [a] -> Grades SNil a
+  GS :: [a] -> Grades σs a -> Grades (σ :* σs) a
+
+deriving stock instance (Show a) => Show (Grades σs a)
+
+splitGrades :: forall σs a. Multivector σs a -> Grades σs a
+splitGrades mv = dist mv (nil mv)
+  where
+    nil :: forall σs' a b. MV σs' a -> Grades σs' b
+    nil (Scalar _) = G0 []
+    nil (a :+ _) = GS [] (nil a)
+
+    dist :: forall m1 m2 a. MV m1 a -> Grades m2 a -> Grades m2 a
+    dist (Scalar a) (G0 as) = G0 (a : as)
+    dist (Scalar a) (GS as t) = GS (a : as) t
+    dist (a :+ b) (GS as t) = dist b (GS as (dist a t))
+    dist (_ :+ _) (G0 _) = error "impossible"
