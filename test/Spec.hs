@@ -53,17 +53,16 @@ main = hspec $ do
     it "distributes over addition" $
       wedge a (b + c) `shouldBe` wedge a b + wedge a c
 
-  -- This is metric-sensitive
-  describe "dual" $
-    it "satisfies m * dual m == i for every basis blade" $ do
+  -- This is metric-sensitive and should be tested for multiple
+  describe "dual" $ do
+    it "satisfies `m * dual m == i` for every basis blade" $ do
       let blades = Linear.basis :: [PGA2D]
           i = last blades
       for_ blades $ \m ->
         m * dual m `shouldBe` i
   describe "undual" $ do
-    it "inverts the dual" $ do
-      undual (dual a) `shouldBe` a
-    it "satisfies undual m * m == i for every basis blade" $ do
+    it "inverts the dual" $ undual (dual a) `shouldBe` a
+    it "satisfies `undual m * m == i` for every basis blade" $ do
       let blades = Linear.basis :: [PGA2D]
           i = last blades
       for_ blades $ \m ->

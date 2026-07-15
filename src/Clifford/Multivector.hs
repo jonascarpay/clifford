@@ -3,6 +3,7 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE StandaloneDeriving #-}
 {-# LANGUAGE StrictData #-}
+{-# OPTIONS_GHC -Wno-name-shadowing #-}
 
 module Clifford.Multivector
   ( Multivector (..),
@@ -108,14 +109,16 @@ wedge (a :+ b) (c :+ d) = wedge a c :+ (liftMV2 (+) (wedge b c) (wedge (hat a) d
 gradeProject :: (Num a) => Int -> MV σs a -> MV σs a
 gradeProject grade = gradeMap $ \n a -> if grade == n then a else 0
 
--- TODO can we do a single hat at the end?
--- TODO what grades are and aren't flipped deserves further meditation
+-- | The right complement, i.e. m * dual m = i for any basis multivector i
 dual :: (Num a) => MV σs a -> MV σs a
+-- TODO can we do a single hat at the end? what grades are and aren't flipped deserves further meditation
 dual (Scalar a) = Scalar a
 dual (a :+ b) = dual b :+ dual (hat a)
 
+-- | The left complement, i.e. dual m * m = i for any basis multivector i
 undual :: (Num a) => MV σs a -> MV σs a
-undual = dual . dual . dual
+undual (Scalar a) = Scalar a
+undual (a :+ b) = hat (undual b) :+ undual a
 
 regressive :: (Num a) => MV σs a -> MV σs a -> MV σs a
 regressive a b = undual $ wedge (dual a) (dual b)
