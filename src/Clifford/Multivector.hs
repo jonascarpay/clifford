@@ -16,6 +16,7 @@ module Clifford.Multivector
     undual,
     regressive,
     gradeMap,
+    bladeMap,
     (/\),
     (\/),
     meet,
@@ -89,12 +90,23 @@ instance (Additive (MV σs)) => Additive (MV (σ :* σs)) where
 
 -- operations
 
+-- | Map a function over a Multivector, passing along the grade of each element
 gradeMap :: forall σs a b. (Int -> a -> b) -> MV σs a -> MV σs b
 gradeMap f = go 0
   where
     go :: forall σs'. Int -> MV σs' a -> MV σs' b
     go grade (Scalar a) = Scalar (f grade a)
     go !grade (a :+ b) = go grade a :+ go (succ grade) b
+
+-- | Map a function over a Multivector, passing along the basis blade of each element
+bladeMap :: forall σs a b. ([Int] -> a -> b) -> MV σs a -> MV σs b
+bladeMap f = go [] 0
+  where
+    go :: forall σs'. [Int] -> Int -> MV σs' a -> MV σs' b
+    go blades _ (Scalar a) = Scalar (f (reverse blades) a)
+    go blades !grade (a :+ b) =
+      let grade' = succ grade
+       in go blades grade' a :+ go (grade : blades) grade' b
 
 hat :: (Num a) => MV σs a -> MV σs a
 hat = gradeMap $ \n a -> if even n then a else negate a

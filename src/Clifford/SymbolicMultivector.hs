@@ -2,12 +2,12 @@ module Clifford.SymbolicMultivector
   ( SymbolicMultivector,
     prettyPrint,
     printSmv,
-    generate,
-    generateGraded,
+    forGrades,
+    forBlades,
   )
 where
 
-import Clifford.Multivector (Multivector, gradeMap, toBasisList)
+import Clifford.Multivector (Multivector, bladeMap, gradeMap, toBasisList)
 import Clifford.Polynomial (Polynomial, plist, pvar)
 import Clifford.Util (toSub, toSuper)
 import Data.Traversable (mapAccumL)
@@ -19,12 +19,19 @@ type SymbolicMultivector namespace σs = Multivector σs (SymbolicTerm namespace
 generate :: (Ord namespace) => namespace -> Multivector σs Bool -> SymbolicMultivector namespace σs
 generate ns shape = snd $ mapAccumL (\n b -> if b then (succ n, pvar (ns, n)) else (n, 0)) 0 shape
 
-generateGraded ::
-  (Applicative (Multivector σs), Ord namespace) =>
+forGrades ::
+  (Ord namespace, Applicative (Multivector σs)) =>
   namespace ->
   (Int -> Bool) ->
   SymbolicMultivector namespace σs
-generateGraded ns p = generate ns $ gradeMap (\grade () -> p grade) (pure ())
+forGrades ns p = generate ns $ gradeMap (\grade () -> p grade) (pure ())
+
+forBlades ::
+  (Ord namespace, Applicative (Multivector σs)) =>
+  ([Int] -> Bool) ->
+  namespace ->
+  SymbolicMultivector namespace σs
+forBlades p ns = generate ns $ bladeMap (\blades () -> p blades) (pure ())
 
 printSmv :: (Ord namespace, Show namespace) => SymbolicMultivector namespace σs -> IO ()
 printSmv = putStrLn . prettyPrint

@@ -5,7 +5,7 @@ module Main (main) where
 import Clifford.Multivector (Multivector, dual, rev, undual, wedge)
 import Clifford.Polynomial (Polynomial)
 import Clifford.Signature (Metric (..), Signature (..))
-import Clifford.SymbolicMultivector (generateGraded)
+import Clifford.SymbolicMultivector (forGrades)
 import Data.Foldable (for_)
 import Linear qualified
 import Test.Hspec
@@ -15,7 +15,7 @@ type Var = (Int, Int)
 type TestMV σs = Multivector σs (Polynomial Var Int)
 
 generic :: forall σs. (Applicative (Multivector σs)) => Int -> TestMV σs
-generic namespace = generateGraded namespace (const True)
+generic namespace = forGrades namespace (const True)
 
 -- | 2D projective geometric algebra: one degenerate and two positive
 -- generators, i.e. an 8-dimensional algebra.

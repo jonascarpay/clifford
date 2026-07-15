@@ -4,10 +4,9 @@
 
 module Main (main) where
 
-import Clifford.Algebra (CliffordAlgebra (lcontr))
-import Clifford.Multivector (Multivector, regressive, wedge)
+import Clifford.Multivector (join, meet)
 import Clifford.Signature (Metric (..), Signature (..))
-import Clifford.SymbolicMultivector (SymbolicMultivector, generateGraded, printSmv)
+import Clifford.SymbolicMultivector (SymbolicMultivector, forGrades, printSmv)
 import Data.String (IsString)
 
 type PGA2D = SymbolicMultivector SString (Degenerate :* Positive :* Positive :* SNil)
@@ -18,23 +17,13 @@ newtype SString = SString String
 instance Show SString where
   show (SString s) = s
 
-meet :: (Num a) => Multivector σs a -> Multivector σs a -> Multivector σs a
-meet = wedge
-
-join :: (Num a) => Multivector σs a -> Multivector σs a -> Multivector σs a
-join = regressive
-
-project :: (CliffordAlgebra (Multivector σs), Num a) => Multivector σs a -> Multivector σs a -> Multivector σs a
-project = lcontr
-
 main :: IO ()
 main = do
-  let la = generateGraded "la" (== 1) :: PGA2D
-      lb = generateGraded "lb" (== 1) :: PGA2D
+  let la = forGrades "la" (== 1) :: PGA2D
+      lb = forGrades "lb" (== 1) :: PGA2D
 
-      pa = generateGraded "pa" (== 2) :: PGA2D
-      pb = generateGraded "pb" (== 2) :: PGA2D
+      pa = forGrades "pa" (== 2) :: PGA2D
+      pb = forGrades "pb" (== 2) :: PGA2D
 
-  printSmv $ wedge la pa
-  printSmv $ join la pa
-  printSmv $ project la pa
+  printSmv $ meet la pa
+  printSmv $ join lb pb
