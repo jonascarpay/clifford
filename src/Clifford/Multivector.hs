@@ -16,6 +16,10 @@ module Clifford.Multivector
     undual,
     regressive,
     gradeMap,
+    (/\),
+    (\/),
+    meet,
+    join,
   )
 where
 
@@ -101,10 +105,14 @@ rev = gradeMap $ \n a -> if even (div n 2) then a else negate a
 normSquared :: (Num a, Algebra (MV σs)) => MV σs a -> a
 normSquared a = view _scalar (rev a * a)
 
+-- | (+)/(^+^) with fewer constaints
+plus :: (Num a) => MV σs a -> MV σs a -> MV σs a
+plus = liftMV2 (+)
+
 -- This is the same as treating every metric as degenerate
 wedge :: (Num a) => MV σs a -> MV σs a -> MV σs a
 wedge (Scalar a) (Scalar b) = Scalar (a * b)
-wedge (a :+ b) (c :+ d) = wedge a c :+ (liftMV2 (+) (wedge b c) (wedge (hat a) d))
+wedge (a :+ b) (c :+ d) = wedge a c :+ (wedge b c `plus` wedge (hat a) d)
 
 gradeProject :: (Num a) => Int -> MV σs a -> MV σs a
 gradeProject grade = gradeMap $ \n a -> if grade == n then a else 0
@@ -122,6 +130,14 @@ undual (a :+ b) = hat (undual b) :+ undual a
 
 regressive :: (Num a) => MV σs a -> MV σs a -> MV σs a
 regressive a b = undual $ wedge (dual a) (dual b)
+
+(/\), (\/), meet, join :: (Num a) => MV σs a -> MV σs a -> MV σs a
+(/\) = wedge
+(\/) = regressive
+meet = regressive
+join = wedge
+
+-- regressive2 a b = undual $ wedge (dual a) (dual b)
 
 -- lenses
 
@@ -161,13 +177,13 @@ instance (Algebra (MV σs), KnownMetric σ) => Algebra (MV (σ :* σs)) where
 
 -- Num
 instance (Num a, Algebra (MV σs)) => Num (MV σs a) where
-  (+) = (^+^)
-  (-) = (^-^)
+  (+) = liftMV2 (+)
+  (-) = liftMV2 (-)
   (*) = mult
-  negate = fmap negate
-  abs = fmap abs
-  signum = fmap signum
   fromInteger = unital . fromInteger
+  negate = fmap negate
+  abs = error "abs does not make sense for multivectors"
+  signum = error "signum does not make sense for multivectors"
 
 -- CliffordAlgebra
 
