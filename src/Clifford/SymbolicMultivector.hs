@@ -1,9 +1,13 @@
+{-# LANGUAGE DerivingStrategies #-}
+
 module Clifford.SymbolicMultivector
   ( SymbolicMultivector,
     prettyPrint,
     printSmv,
     forGrades,
     forBlades,
+    subscripted,
+    Subscripted (..),
   )
 where
 
@@ -16,6 +20,15 @@ import Data.Traversable (mapAccumL)
 type SymbolicTerm var = Polynomial var Int
 
 type SymbolicMultivector var σs = Multivector σs (SymbolicTerm var)
+
+data Subscripted = Subscripted String Int
+  deriving stock (Eq, Ord)
+
+instance Show Subscripted where
+  show (Subscripted sym n) = sym <> fmap toSub (show n)
+
+subscripted :: String -> [Subscripted]
+subscripted sym = [Subscripted sym ix | ix <- [1 ..]]
 
 generate :: (Ord var) => [var] -> Multivector σs Bool -> SymbolicMultivector var σs
 generate vars shape = snd $ mapAccumL f vars shape

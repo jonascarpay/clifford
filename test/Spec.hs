@@ -15,7 +15,7 @@ type Var = (Int, Int)
 type TestMV σs = Multivector σs (Polynomial Var Int)
 
 generic :: forall σs. (KnownSignature σs) => Int -> TestMV σs
-generic namespace = forGrades namespace (const True)
+generic namespace = forGrades [(namespace, ix) | ix <- [0 ..]] (const True)
 
 -- | 2D projective geometric algebra: one degenerate and two positive
 -- generators, i.e. an 8-dimensional algebra.

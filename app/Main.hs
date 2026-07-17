@@ -6,24 +6,19 @@ module Main (main) where
 
 import Clifford.Multivector (join, meet)
 import Clifford.Signature (Metric (..), Signature (..))
-import Clifford.SymbolicMultivector (SymbolicMultivector, forGrades, printSmv)
-import Data.String (IsString)
+import Clifford.SymbolicMultivector (Subscripted, SymbolicMultivector, forGrades, printSmv, subscripted)
 
-type PGA2D = SymbolicMultivector SString (Degenerate :* Positive :* Positive :* SNil)
+type PGA2D = (Degenerate :* Positive :* Positive :* SNil)
 
-newtype SString = SString String
-  deriving newtype (Eq, Ord, IsString)
-
-instance Show SString where
-  show (SString s) = s
+type Vec = SymbolicMultivector Subscripted PGA2D
 
 main :: IO ()
 main = do
-  let la = forGrades "la" (== 1) :: PGA2D
-      lb = forGrades "lb" (== 1) :: PGA2D
+  let la = forGrades (subscripted "la") (== 1) :: Vec
+      lb = forGrades (subscripted "lb") (== 1) :: Vec
 
-      pa = forGrades "pa" (== 2) :: PGA2D
-      pb = forGrades "pb" (== 2) :: PGA2D
+      pa = forGrades (subscripted "pa") (== 2) :: Vec
+      pb = forGrades (subscripted "pb") (== 2) :: Vec
 
   printSmv $ meet la pa
   printSmv $ join lb pb
