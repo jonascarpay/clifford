@@ -9,6 +9,7 @@ where
 
 import Clifford.Multivector (Multivector, bladeMap, gradeMap, toBasisList)
 import Clifford.Polynomial (Polynomial, plist, pvar)
+import Clifford.Signature (KnownSignature)
 import Clifford.Util (toSub, toSuper)
 import Data.Traversable (mapAccumL)
 
@@ -20,14 +21,14 @@ generate :: (Ord namespace) => namespace -> Multivector σs Bool -> SymbolicMult
 generate ns shape = snd $ mapAccumL (\n b -> if b then (succ n, pvar (ns, n)) else (n, 0)) 0 shape
 
 forGrades ::
-  (Ord namespace, Applicative (Multivector σs)) =>
+  (Ord namespace, KnownSignature σs) =>
   namespace ->
   (Int -> Bool) ->
   SymbolicMultivector namespace σs
 forGrades ns p = generate ns $ gradeMap (\grade () -> p grade) (pure ())
 
 forBlades ::
-  (Ord namespace, Applicative (Multivector σs)) =>
+  (Ord namespace, KnownSignature σs) =>
   ([Int] -> Bool) ->
   namespace ->
   SymbolicMultivector namespace σs

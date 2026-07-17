@@ -2,9 +2,9 @@
 
 module Main (main) where
 
-import Clifford.Multivector (Multivector, dual, rev, undual, wedge)
+import Clifford.Multivector (Multivector, lcompl, rcompl, rev, wedge)
 import Clifford.Polynomial (Polynomial)
-import Clifford.Signature (Metric (..), Signature (..))
+import Clifford.Signature (KnownSignature, Metric (..), Signature (..))
 import Clifford.SymbolicMultivector (forGrades)
 import Data.Foldable (for_)
 import Linear qualified
@@ -14,7 +14,7 @@ type Var = (Int, Int)
 
 type TestMV σs = Multivector σs (Polynomial Var Int)
 
-generic :: forall σs. (Applicative (Multivector σs)) => Int -> TestMV σs
+generic :: forall σs. (KnownSignature σs) => Int -> TestMV σs
 generic namespace = forGrades namespace (const True)
 
 -- | 2D projective geometric algebra: one degenerate and two positive
@@ -54,16 +54,16 @@ main = hspec $ do
       wedge a (b + c) `shouldBe` wedge a b + wedge a c
 
   -- This is metric-sensitive and should be tested for multiple
-  describe "dual" $ do
-    it "satisfies `m * dual m == i` for every basis blade" $ do
+  describe "rcompl" $ do
+    it "satisfies `m * rcompl m == i` for every basis blade" $ do
       let blades = Linear.basis :: [PGA2D]
           i = last blades
       for_ blades $ \m ->
-        m * dual m `shouldBe` i
-  describe "undual" $ do
-    it "inverts the dual" $ undual (dual a) `shouldBe` a
-    it "satisfies `undual m * m == i` for every basis blade" $ do
+        m * rcompl m `shouldBe` i
+  describe "lcompl" $ do
+    it "inverts the rcompl" $ lcompl (rcompl a) `shouldBe` a
+    it "satisfies `lcompl m * m == i` for every basis blade" $ do
       let blades = Linear.basis :: [PGA2D]
           i = last blades
       for_ blades $ \m ->
-        undual m * m `shouldBe` i
+        lcompl m * m `shouldBe` i
