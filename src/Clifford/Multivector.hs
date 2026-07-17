@@ -18,12 +18,14 @@ module Clifford.Multivector
     regressive,
     gradeMap,
     bladeMap,
+    liftMV2,
     (/\),
     (\/),
     meet,
     join,
     lcontr,
     rcontr,
+    basisList,
   )
 where
 
@@ -60,12 +62,22 @@ deriving stock instance Traversable (Multivector σs)
 
 deriving stock instance (Eq a) => Eq (Multivector σs a)
 
-sigReplicate :: forall σs a. SSignature σs -> a -> MV σs a
-sigReplicate sig a = go sig
+_sigReplicate :: forall σs a. SSignature σs -> a -> MV σs a
+_sigReplicate sig a = go sig
   where
     go :: forall σs'. SSignature σs' -> MV σs' a
     go SSNil = Scalar a
     go (SSCons _ σs) = go σs :+ go σs
+
+_sigScalar :: forall σs a. SSignature σs -> a -> a -> MV σs a
+_sigScalar sig zero one = go sig
+  where
+    go :: forall σs'. SSignature σs' -> MV σs' a
+    go SSNil = Scalar one
+    go (SSCons _ σs) = go σs :+ _sigReplicate σs zero
+
+_unital :: forall σs a. (Num a, KnownSignature σs) => a -> MV σs a
+_unital = _sigScalar signatureVal 0
 
 liftMV2 :: forall σs a b c. (a -> b -> c) -> MV σs a -> MV σs b -> MV σs c
 liftMV2 f = go
@@ -187,13 +199,6 @@ wedge (a :+ b) (c :+ d) = wedge a c :+ (wedge b c `plus` wedge (hat a) d)
 regressive :: (Num a) => MV σs a -> MV σs a -> MV σs a
 regressive a b = lcompl $ wedge (rcompl a) (rcompl b)
 
-unital :: forall σs a. (Num a, KnownSignature σs) => a -> MV σs a
-unital a = go signatureVal
-  where
-    go :: forall σs'. SSignature σs' -> MV σs' a
-    go SSNil = Scalar a
-    go (SSCons _ σs) = go σs :+ sigReplicate σs 0
-
 toBasisList :: forall σs a. (Num a, Eq a) => Multivector σs a -> [(a, [Int])]
 toBasisList = go [] [] 0
   where
@@ -207,22 +212,29 @@ instance (Num a, KnownSignature σs) => Num (MV σs a) where
   (+) = plus
   (-) = minus
   (*) = mult
-  fromInteger = unital . fromInteger
+  fromInteger = _unital . fromInteger
   negate = fmap negate
   abs = error "abs does not make sense for multivectors"
   signum = error "signum does not make sense for multivectors"
 
 instance (KnownSignature σs) => Additive (MV σs) where
-  zero = sigReplicate signatureVal 0
+  zero = _sigReplicate signatureVal 0
   liftI2 = liftMV2
   liftU2 = liftMV2
 
 instance (KnownSignature σs) => Applicative (MV σs) where
-  pure = sigReplicate signatureVal
+  pure = _sigReplicate signatureVal
   liftA2 = liftMV2
 
 instance (Eq a, Num a, Show a) => Show (Multivector σs a) where
   show mv = show (toBasisList mv)
 
 instance (Num a, KnownSignature σs, IsString a) => IsString (Multivector σs a) where
-  fromString = unital . fromString
+  fromString = _unital . fromString
+
+basisList :: forall σs a. (Num a, KnownSignature σs) => [MV σs a]
+basisList = go signatureVal
+  where
+    go :: forall σs'. SSignature σs' -> [MV σs' a]
+    go SSNil = []
+    go s@(SSCons _ σs) = _sigScalar s 0 1 : fmap (:+ _sigReplicate σs 0) (go σs)
