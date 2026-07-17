@@ -3,15 +3,7 @@
 
 -- | The type-level description of a Clifford algebra: an ordered list of
 --   generators, each tagged with the sign of its square (its /metric/).
-module Clifford.Signature
-  ( Signature (..),
-    Metric (..),
-    KnownMetric (..),
-    KnownSignature (..),
-    SMetric (..),
-    SSignature (..),
-  )
-where
+module Clifford.Signature where
 
 -- | A signature is a type-level list of 'Metric's.
 data Signature = SNil | Metric :* Signature
@@ -51,3 +43,19 @@ instance KnownSignature SNil where
 
 instance (KnownMetric σ, KnownSignature σs) => KnownSignature (σ :* σs) where
   signatureVal = SSCons metricVal signatureVal
+
+type VGA1D = Positive :* SNil
+
+type VGA2D = Positive :* VGA1D
+
+type VGA3D = Positive :* VGA2D
+
+type VGA4D = Positive :* VGA3D
+
+type PGA1D = Degenerate :* VGA1D
+
+type PGA2D = Degenerate :* VGA2D
+
+type PGA3D = Degenerate :* VGA3D
+
+type PGA4D = Degenerate :* VGA4D
