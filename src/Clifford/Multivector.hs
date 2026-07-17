@@ -60,12 +60,6 @@ deriving stock instance Traversable (Multivector σs)
 
 deriving stock instance (Eq a) => Eq (Multivector σs a)
 
--- Applicative --
-
-instance (KnownSignature σs) => Applicative (MV σs) where
-  pure = sigReplicate signatureVal
-  liftA2 = liftMV2
-
 sigReplicate :: forall σs a. SSignature σs -> a -> MV σs a
 sigReplicate sig a = go sig
   where
@@ -79,15 +73,6 @@ liftMV2 f = go
     go :: forall σs'. MV σs' a -> MV σs' b -> MV σs' c
     go (Scalar a) (Scalar b) = Scalar (f a b)
     go (a :+ b) (c :+ d) = go a c :+ go b d
-
--- Additive (linear) --
-
-instance (KnownSignature σs) => Additive (MV σs) where
-  zero = sigReplicate signatureVal 0
-  liftI2 = liftMV2
-  liftU2 = liftMV2
-
--- operations
 
 -- | Map a function over a Multivector, passing along the grade of each element
 gradeMap :: forall σs a b. (Int -> a -> b) -> MV σs a -> MV σs b
@@ -142,8 +127,6 @@ lcompl (a :+ b) = hat (lcompl b) :+ lcompl a
 (\/) = regressive
 meet = regressive
 join = wedge
-
--- Algebra
 
 -- | (+)/(^+^) with fewer constaints
 plus :: (Num a) => MV σs a -> MV σs a -> MV σs a
@@ -211,7 +194,15 @@ unital a = go signatureVal
     go SSNil = Scalar a
     go (SSCons _ σs) = go σs :+ sigReplicate σs 0
 
--- Num
+toBasisList :: forall σs a. (Num a, Eq a) => Multivector σs a -> [(a, [Int])]
+toBasisList = go [] [] 0
+  where
+    go :: forall σs'. [Int] -> [(a, [Int])] -> Int -> Multivector σs' a -> [(a, [Int])]
+    go grades k _ (Scalar a) = if a == 0 then k else (a, reverse grades) : k
+    go grades k grade (a :+ b) =
+      let grade' = succ grade
+       in go grades (go (grade : grades) k grade' b) grade' a
+
 instance (Num a, KnownSignature σs) => Num (MV σs a) where
   (+) = plus
   (-) = minus
@@ -221,14 +212,14 @@ instance (Num a, KnownSignature σs) => Num (MV σs a) where
   abs = error "abs does not make sense for multivectors"
   signum = error "signum does not make sense for multivectors"
 
-toBasisList :: forall σs a. (Num a, Eq a) => Multivector σs a -> [(a, [Int])]
-toBasisList = go [] [] 0
-  where
-    go :: forall σs'. [Int] -> [(a, [Int])] -> Int -> Multivector σs' a -> [(a, [Int])]
-    go grades k _ (Scalar a) = if a == 0 then k else (a, reverse grades) : k
-    go grades k grade (a :+ b) =
-      let grade' = succ grade
-       in go grades (go (grade : grades) k grade' b) grade' a
+instance (KnownSignature σs) => Additive (MV σs) where
+  zero = sigReplicate signatureVal 0
+  liftI2 = liftMV2
+  liftU2 = liftMV2
+
+instance (KnownSignature σs) => Applicative (MV σs) where
+  pure = sigReplicate signatureVal
+  liftA2 = liftMV2
 
 instance (Eq a, Num a, Show a) => Show (Multivector σs a) where
   show mv = show (toBasisList mv)

@@ -13,25 +13,29 @@ import Clifford.Signature (KnownSignature)
 import Clifford.Util (toSub, toSuper)
 import Data.Traversable (mapAccumL)
 
-type SymbolicTerm namespace = Polynomial (namespace, Int) Int
+type SymbolicTerm var = Polynomial var Int
 
-type SymbolicMultivector namespace σs = Multivector σs (SymbolicTerm namespace)
+type SymbolicMultivector var σs = Multivector σs (SymbolicTerm var)
 
-generate :: (Ord namespace) => namespace -> Multivector σs Bool -> SymbolicMultivector namespace σs
-generate ns shape = snd $ mapAccumL (\n b -> if b then (succ n, pvar (ns, n)) else (n, 0)) 0 shape
+generate :: (Ord var) => [var] -> Multivector σs Bool -> SymbolicMultivector var σs
+generate vars shape = snd $ mapAccumL f vars shape
+  where
+    f [] True = error "generate: Not enough variables"
+    f (v : vs) True = (vs, pvar v)
+    f vs False = (vs, 0)
 
 forGrades ::
-  (Ord namespace, KnownSignature σs) =>
-  namespace ->
+  (Ord var, KnownSignature σs) =>
+  [var] ->
   (Int -> Bool) ->
-  SymbolicMultivector namespace σs
-forGrades ns p = generate ns $ gradeMap (\grade () -> p grade) (pure ())
+  SymbolicMultivector var σs
+forGrades vars p = generate vars $ gradeMap (\grade () -> p grade) (pure ())
 
 forBlades ::
-  (Ord namespace, KnownSignature σs) =>
+  (Ord var, KnownSignature σs) =>
   ([Int] -> Bool) ->
-  namespace ->
-  SymbolicMultivector namespace σs
+  [var] ->
+  SymbolicMultivector var σs
 forBlades p ns = generate ns $ bladeMap (\blades () -> p blades) (pure ())
 
 printSmv :: (Ord namespace, Show namespace) => SymbolicMultivector namespace σs -> IO ()
@@ -52,7 +56,7 @@ showTerm (poly, indices) = case plist poly of
   where
     basis = "e" <> concatMap (fmap toSub . show) indices
 
-showPoly :: (Show namespace) => Bool -> SymbolicTerm namespace -> String
+showPoly :: (Show var) => Bool -> SymbolicTerm var -> String
 showPoly inProduct poly = case plist poly of
   [] -> "0"
   [m] -> showMonomial m
@@ -69,15 +73,12 @@ joinSum (t : ts) = t <> concatMap step ts
     step ('-' : rest) = " - " <> rest
     step s = " + " <> s
 
-showMonomial :: (Show namespace) => (Int, [((namespace, Int), Int)]) -> String
+showMonomial :: (Show var) => (Int, [(var, Int)]) -> String
 showMonomial (coeff, []) = show coeff
 showMonomial (1, vars) = unwords (fmap showVar vars)
 showMonomial (-1, vars) = "-" <> unwords (fmap showVar vars)
 showMonomial (coeff, vars) = unwords (show coeff : fmap showVar vars)
 
-showVar :: (Show namespace) => ((namespace, Int), Int) -> String
-showVar (v, 1) = showVarName v
-showVar (v, p) = showVarName v <> fmap toSuper (show p)
-
-showVarName :: (Show namespace) => (namespace, Int) -> String
-showVarName (ns, i) = show ns <> fmap toSub (show i)
+showVar :: (Show var) => (var, Int) -> String
+showVar (v, 1) = show v
+showVar (v, p) = show v <> fmap toSuper (show p)
