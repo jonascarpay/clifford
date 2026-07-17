@@ -11,18 +11,17 @@ module Clifford.Multivector
     toBasisList,
     rev,
     normSquared,
-    wedge,
     gradeProject,
+    wedge,
     rcompl,
     lcompl,
     regressive,
+    cdot,
     gradeMap,
     bladeMap,
     liftMV2,
     (/\),
     (\/),
-    meet,
-    join,
     lcontr,
     rcontr,
     basisList,
@@ -134,11 +133,9 @@ lcompl :: (Num a) => MV σs a -> MV σs a
 lcompl (Scalar a) = Scalar a
 lcompl (a :+ b) = hat (lcompl b) :+ lcompl a
 
-(/\), (\/), meet, join :: (Num a) => MV σs a -> MV σs a -> MV σs a
+(/\), (\/) :: (Num a) => MV σs a -> MV σs a -> MV σs a
 (/\) = wedge
 (\/) = regressive
-meet = regressive
-join = wedge
 
 -- | (+)/(^+^) with fewer constaints
 plus :: (Num a) => MV σs a -> MV σs a -> MV σs a
@@ -148,8 +145,10 @@ plus = liftMV2 (+)
 minus :: (Num a) => MV σs a -> MV σs a -> MV σs a
 minus = liftMV2 (-)
 
-mult :: forall σs a. (Num a, KnownSignature σs) => MV σs a -> MV σs a -> MV σs a
-mult = go signatureVal
+--- Products ---
+
+geometric :: forall σs a. (Num a, KnownSignature σs) => MV σs a -> MV σs a -> MV σs a
+geometric = go signatureVal
   where
     go :: SSignature σs' -> MV σs' a -> MV σs' a -> MV σs' a
     go _ (Scalar a) (Scalar b) = Scalar (a * b)
@@ -199,6 +198,12 @@ wedge (a :+ b) (c :+ d) = wedge a c :+ (wedge b c `plus` wedge (hat a) d)
 regressive :: (Num a) => MV σs a -> MV σs a -> MV σs a
 regressive a b = lcompl $ wedge (rcompl a) (rcompl b)
 
+-- | Componentwise dot.
+-- Useful for measuring if two things are orthogonal, or for extracting a certain basis element.
+cdot :: (Num a) => MV σs a -> MV σs a -> a
+cdot (Scalar a) (Scalar b) = a * b
+cdot (a :+ b) (c :+ d) = cdot a c + cdot b d
+
 toBasisList :: forall σs a. (Num a, Eq a) => Multivector σs a -> [(a, [Int])]
 toBasisList = go [] [] 0
   where
@@ -211,7 +216,7 @@ toBasisList = go [] [] 0
 instance (Num a, KnownSignature σs) => Num (MV σs a) where
   (+) = plus
   (-) = minus
-  (*) = mult
+  (*) = geometric
   fromInteger = _unital . fromInteger
   negate = fmap negate
   abs = error "abs does not make sense for multivectors"
@@ -237,4 +242,4 @@ basisList = go signatureVal
   where
     go :: forall σs'. SSignature σs' -> [MV σs' a]
     go SSNil = []
-    go s@(SSCons _ σs) = _sigScalar s 0 1 : fmap (:+ _sigReplicate σs 0) (go σs)
+    go (SSCons _ σs) = (_sigReplicate σs 0 :+ _sigScalar σs 0 1) : fmap (:+ _sigReplicate σs 0) (go σs)

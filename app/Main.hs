@@ -4,7 +4,7 @@
 
 module Main (main) where
 
-import Clifford.Multivector (join, meet)
+import Clifford.Multivector (Multivector, basisList, cdot, join, meet, (\/))
 import Clifford.Signature (Metric (..), Signature (..))
 import Clifford.SymbolicMultivector (Subscripted, SymbolicMultivector, forGrades, printSmv, subscripted)
 
@@ -12,13 +12,36 @@ type PGA2D = (Degenerate :* Positive :* Positive :* SNil)
 
 type Vec = SymbolicMultivector Subscripted PGA2D
 
+data Line2D a = Line2D
+  { w :: a,
+    x :: a,
+    y :: a
+  }
+  deriving stock (Show, Functor, Foldable, Traversable)
+
+data Point2D a = Point2D
+  { wx :: a,
+    wy :: a,
+    xy :: a
+  }
+  deriving stock (Show, Functor, Foldable, Traversable)
+
+extract :: (Num a, Functor f) => f (Multivector σs a) -> Multivector σs a -> f a
+extract p mv = fmap (cdot mv) p
+
 main :: IO ()
 main = do
-  let la = forGrades (subscripted "la") (== 1) :: Vec
+  let [w, x, y] = basisList :: [Vec]
+      la = forGrades (subscripted "la") (== 1) :: Vec
       lb = forGrades (subscripted "lb") (== 1) :: Vec
 
       pa = forGrades (subscripted "pa") (== 2) :: Vec
       pb = forGrades (subscripted "pb") (== 2) :: Vec
 
-  printSmv $ meet la pa
-  printSmv $ join lb pb
+      lineBasis = Line2D w x y
+      pointBasis = Point2D (w * x) (w * y) (x * y)
+
+  -- printSmv $ join pa pb
+  printSmv $ la
+  printSmv $ w
+  print $ extract lineBasis $ join pa pb
