@@ -4,7 +4,7 @@
 
 module Main (main) where
 
-import Clifford.Multivector (Multivector, basisList, cdot, join, meet, (\/))
+import Clifford.Multivector (Multivector, basisList, cdot, regressive)
 import Clifford.Signature (Metric (..), Signature (..))
 import Clifford.SymbolicMultivector (Subscripted, SymbolicMultivector, forGrades, printSmv, subscripted)
 
@@ -44,4 +44,4 @@ main = do
   -- printSmv $ join pa pb
   printSmv $ la
   printSmv $ w
-  print $ extract lineBasis $ join pa pb
+  print $ extract lineBasis $ regressive pa pb

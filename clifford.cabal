@@ -75,14 +75,3 @@ test-suite clifford-test
     , QuickCheck
 
   ghc-options:    -threaded -rtsopts -with-rtsopts=-N
-
-benchmark clifford-bench
-  import:         common-options
-  type:           exitcode-stdio-1.0
-  hs-source-dirs: bench
-  main-is:        Main.hs
-  build-depends:
-    , clifford
-    , criterion
-
-  ghc-options:    -threaded -rtsopts -with-rtsopts=-N
