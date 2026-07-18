@@ -47,10 +47,7 @@ library
     Clifford.SymbolicMultivector
     Clifford.Util
 
-  build-depends:
-    , containers
-    , lens
-    , linear
+  build-depends:   containers
 
 executable clifford-exe
   import:         common-options

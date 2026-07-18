@@ -24,6 +24,7 @@ module Clifford.Multivector
     (\/),
     lcontr,
     rcontr,
+    basisBladeList,
     basisList,
   )
 where
@@ -35,7 +36,6 @@ import Clifford.Signature
     Signature (..),
   )
 import Data.String (IsString (..))
-import Linear.Vector (Additive (..))
 
 -- | A multivector in a Clifford algebra of a given 'Signature'.
 data Multivector σs a where
@@ -222,11 +222,6 @@ instance (Num a, KnownSignature σs) => Num (MV σs a) where
   abs = error "abs does not make sense for multivectors"
   signum = error "signum does not make sense for multivectors"
 
-instance (KnownSignature σs) => Additive (MV σs) where
-  zero = _sigReplicate signatureVal 0
-  liftI2 = liftMV2
-  liftU2 = liftMV2
-
 instance (KnownSignature σs) => Applicative (MV σs) where
   pure = _sigReplicate signatureVal
   liftA2 = liftMV2
@@ -236,6 +231,17 @@ instance (Eq a, Num a, Show a) => Show (Multivector σs a) where
 
 instance (Num a, KnownSignature σs, IsString a) => IsString (Multivector σs a) where
   fromString = _unital . fromString
+
+basisBladeList :: forall σs a. (Num a, KnownSignature σs) => [MV σs a]
+basisBladeList = go [] id signatureVal
+  where
+    go :: forall σs' k. [k] -> (MV σs' a -> k) -> SSignature σs' -> [k]
+    go tail k SSNil = k (Scalar 1) : tail
+    go tail k (SSCons _ σs) =
+      go
+        (go tail (k . (_sigReplicate σs 0 :+)) σs)
+        (k . (:+ _sigReplicate σs 0))
+        σs
 
 basisList :: forall σs a. (Num a, KnownSignature σs) => [MV σs a]
 basisList = go signatureVal

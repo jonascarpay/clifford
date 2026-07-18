@@ -4,7 +4,7 @@
 
 module Main (main) where
 
-import Clifford.Multivector (Multivector, basisList, cdot, regressive)
+import Clifford.Multivector (Multivector, basisBladeList, basisList, cdot, regressive)
 import Clifford.Signature (Metric (..), Signature (..))
 import Clifford.SymbolicMultivector (Subscripted, SymbolicMultivector, forGrades, printSmv, subscripted)
 
@@ -45,3 +45,4 @@ main = do
   printSmv $ la
   printSmv $ w
   print $ extract lineBasis $ regressive pa pb
+  print $ basisBladeList @PGA2D

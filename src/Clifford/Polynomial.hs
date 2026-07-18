@@ -6,7 +6,6 @@ import Clifford.Util (toSuper)
 import Data.Map (Map)
 import Data.Map qualified as Map
 import Data.String (IsString (..))
-import Linear (Additive (..))
 
 -- A (potentially empty) product of positive powers of variables, e.g. x^2 y^5
 newtype Monomial var = Monomial (Map var Int)
@@ -53,12 +52,6 @@ mkPoly = reduce . Poly
 
 reduce :: (Eq coeff, Num coeff) => Polynomial var coeff -> Polynomial var coeff
 reduce (Poly a) = Poly $ Map.filter (/= 0) a
-
--- Remove? This can break the nonzero contract
-instance (Ord var) => Additive (Polynomial var) where
-  zero = Poly Map.empty
-  liftU2 f (Poly a) (Poly b) = Poly $ Map.unionWith f a b
-  liftI2 f (Poly a) (Poly b) = Poly $ Map.intersectionWith f a b
 
 instance (Num coeff, IsString var) => IsString (Polynomial var coeff) where
   fromString = pvar . fromString

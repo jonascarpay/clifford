@@ -2,12 +2,11 @@
 
 module Main (main) where
 
-import Clifford.Multivector (Multivector, lcompl, rcompl, rev, wedge)
+import Clifford.Multivector (Multivector, basisBladeList, lcompl, rcompl, rev, wedge)
 import Clifford.Polynomial (Polynomial)
 import Clifford.Signature (KnownSignature, Metric (..), Signature (..))
 import Clifford.SymbolicMultivector (forGrades)
 import Data.Foldable (for_)
-import Linear qualified
 import Test.Hspec
 
 type Var = (Int, Int)
@@ -56,14 +55,14 @@ main = hspec $ do
   -- This is metric-sensitive and should be tested for multiple
   describe "rcompl" $ do
     it "satisfies `m * rcompl m == i` for every basis blade" $ do
-      let blades = Linear.basis :: [PGA2D]
+      let blades = basisBladeList :: [PGA2D]
           i = last blades
       for_ blades $ \m ->
         m * rcompl m `shouldBe` i
   describe "lcompl" $ do
     it "inverts the rcompl" $ lcompl (rcompl a) `shouldBe` a
     it "satisfies `lcompl m * m == i` for every basis blade" $ do
-      let blades = Linear.basis :: [PGA2D]
+      let blades = basisBladeList :: [PGA2D]
           i = last blades
       for_ blades $ \m ->
         lcompl m * m `shouldBe` i
