@@ -4,7 +4,7 @@
 
 module Main (main) where
 
-import Clifford.Multivector (Multivector, basisBladeList, basisList, cdot, regressive)
+import Clifford.Multivector (Multivector, basisBlades, basisVectors, cdot, regressive)
 import Clifford.Signature (Metric (..), Signature (..))
 import Clifford.SymbolicMultivector (Subscripted, SymbolicMultivector, forGrades, printSmv, subscripted)
 
@@ -31,7 +31,7 @@ extract p mv = fmap (cdot mv) p
 
 main :: IO ()
 main = do
-  let [w, x, y] = basisList :: [Vec]
+  let [w, x, y] = basisVectors @PGA2D
       la = forGrades (subscripted "la") (== 1) :: Vec
       lb = forGrades (subscripted "lb") (== 1) :: Vec
 
@@ -45,4 +45,4 @@ main = do
   printSmv $ la
   printSmv $ w
   print $ extract lineBasis $ regressive pa pb
-  print $ basisBladeList @PGA2D
+  print $ basisBlades @PGA2D

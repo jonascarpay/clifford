@@ -24,8 +24,8 @@ module Clifford.Multivector
     (\/),
     lcontr,
     rcontr,
-    basisBladeList,
-    basisList,
+    basisBlades,
+    basisVectors,
   )
 where
 
@@ -77,6 +77,12 @@ _sigScalar sig zero one = go sig
 
 _unital :: forall σs a. (Num a, KnownSignature σs) => a -> MV σs a
 _unital = _sigScalar signatureVal 0
+
+_zero :: (Num a) => SSignature σs -> MV σs a
+_zero sig = _sigReplicate sig 0
+
+_one :: (Num a) => SSignature σs -> MV σs a
+_one sig = _sigScalar sig 0 1
 
 liftMV2 :: forall σs a b c. (a -> b -> c) -> MV σs a -> MV σs b -> MV σs c
 liftMV2 f = go
@@ -232,20 +238,20 @@ instance (Eq a, Num a, Show a) => Show (Multivector σs a) where
 instance (Num a, KnownSignature σs, IsString a) => IsString (Multivector σs a) where
   fromString = _unital . fromString
 
-basisBladeList :: forall σs a. (Num a, KnownSignature σs) => [MV σs a]
-basisBladeList = go [] id signatureVal
+basisBlades :: forall σs a. (Num a, KnownSignature σs) => [MV σs a]
+basisBlades = go [] id signatureVal
   where
     go :: forall σs' k. [k] -> (MV σs' a -> k) -> SSignature σs' -> [k]
     go tail k SSNil = k (Scalar 1) : tail
     go tail k (SSCons _ σs) =
       go
-        (go tail (k . (_sigReplicate σs 0 :+)) σs)
-        (k . (:+ _sigReplicate σs 0))
+        (go tail (k . (_zero σs :+)) σs)
+        (k . (:+ _zero σs))
         σs
 
-basisList :: forall σs a. (Num a, KnownSignature σs) => [MV σs a]
-basisList = go signatureVal
+basisVectors :: forall σs a. (Num a, KnownSignature σs) => [MV σs a]
+basisVectors = go signatureVal id
   where
-    go :: forall σs'. SSignature σs' -> [MV σs' a]
-    go SSNil = []
-    go (SSCons _ σs) = (_sigReplicate σs 0 :+ _sigScalar σs 0 1) : fmap (:+ _sigReplicate σs 0) (go σs)
+    go :: forall σs' k. SSignature σs' -> (MV σs' a -> k) -> [k]
+    go SSNil _ = []
+    go (SSCons _ σs) k = k (_zero σs :+ _one σs) : (go σs (k . (:+ _zero σs)))
