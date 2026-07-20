@@ -4,13 +4,19 @@
 
 module Main (main) where
 
-import Clifford.Multivector (Multivector, basisBlades, basisVectors, cdot, regressive)
-import Clifford.Signature (Metric (..), Signature (..))
-import Clifford.SymbolicMultivector (Subscripted, SymbolicMultivector, forGrades, printSmv, subscripted)
-
-type PGA2D = (Degenerate :* Positive :* Positive :* SNil)
+import Clifford.CodeGen
+import Clifford.Multivector
+import Clifford.Polynomial (Polynomial)
+import Clifford.Signature
+import Clifford.SymbolicMultivector
+import Control.Monad
 
 type Vec = SymbolicMultivector Subscripted PGA2D
+
+data Scalar2D a = Scalar2D
+  { s :: a
+  }
+  deriving stock (Show, Functor, Foldable, Traversable)
 
 data Line2D a = Line2D
   { w :: a,
@@ -26,23 +32,33 @@ data Point2D a = Point2D
   }
   deriving stock (Show, Functor, Foldable, Traversable)
 
-extract :: (Num a, Functor f) => f (Multivector σs a) -> Multivector σs a -> f a
-extract p mv = fmap (cdot mv) p
+data Pseudoscalar a = Pseudoscalar
+  { wxy :: a
+  }
+  deriving stock (Show, Functor, Foldable, Traversable)
+
+data Struct var σs = Struct
+  { name :: String,
+    blades :: [MV σs (Polynomial var Int)]
+  }
 
 main :: IO ()
 main = do
   let [w, x, y] = basisVectors @PGA2D
-      la = forGrades (subscripted "la") (== 1) :: Vec
-      lb = forGrades (subscripted "lb") (== 1) :: Vec
+      la = forGrade (subscripted "la") 1 :: Vec
+      lb = forGrade (subscripted "lb") 1 :: Vec
 
-      pa = forGrades (subscripted "pa") (== 2) :: Vec
-      pb = forGrades (subscripted "pb") (== 2) :: Vec
+      pa = forGrade (subscripted "pa") 2 :: Vec
+      pb = forGrade (subscripted "pb") 2 :: Vec
 
-      lineBasis = Line2D w x y
-      pointBasis = Point2D (w * x) (w * y) (x * y)
+      scalarbasis = [1]
+      lineBasis = [w, x, y]
+      pointBasis = [w * x, w * y, x * y]
+      pseudoscalarBasis = [w * x * y]
+      motor = 1 : pointBasis
 
-  -- printSmv $ join pa pb
-  printSmv $ la
-  printSmv $ w
-  print $ extract lineBasis $ regressive pa pb
-  print $ basisBlades @PGA2D
+  forM_
+    [ lineBasis
+    ]
+    $ \a -> do
+      undefined

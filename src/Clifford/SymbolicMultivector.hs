@@ -5,6 +5,7 @@ module Clifford.SymbolicMultivector
     prettyPrint,
     printSmv,
     forGrades,
+    forGrade,
     forBlades,
     subscripted,
     Subscripted (..),
@@ -43,6 +44,13 @@ forGrades ::
   (Int -> Bool) ->
   SymbolicMultivector var σs
 forGrades vars p = generate vars $ gradeMap (\grade () -> p grade) (pure ())
+
+forGrade ::
+  (Ord var, KnownSignature σs) =>
+  [var] ->
+  Int ->
+  SymbolicMultivector var σs
+forGrade vars p = generate vars $ gradeMap (\grade () -> p == grade) (pure ())
 
 forBlades ::
   (Ord var, KnownSignature σs) =>

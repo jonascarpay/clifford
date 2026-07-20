@@ -41,6 +41,7 @@ library
   import:          common-options
   hs-source-dirs:  src
   exposed-modules:
+    Clifford.CodeGen
     Clifford.Multivector
     Clifford.Polynomial
     Clifford.Signature
