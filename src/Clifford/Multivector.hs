@@ -35,6 +35,7 @@ import Clifford.Signature
     SSignature (..),
     Signature (..),
   )
+import Clifford.Util (toSub)
 import Data.String (IsString (..))
 
 -- | A multivector in a Clifford algebra of a given 'Signature'.
@@ -233,7 +234,14 @@ instance (KnownSignature σs) => Applicative (MV σs) where
   liftA2 = liftMV2
 
 instance (Eq a, Num a, Show a) => Show (Multivector σs a) where
-  show mv = show (toBasisList mv)
+  showsPrec prec mv = case toBasisList mv of
+    [] -> showChar '0'
+    [a] -> showTerm a
+    as -> showParen (prec > 6) $ foldr1 (\l r -> l . showString " + " . r) (showTerm <$> as)
+    where
+      showTerm (a, []) = showsPrec 7 a
+      showTerm (1, es) = showString "e" . showString (toSub <$> concatMap show es)
+      showTerm (a, es) = showsPrec 7 a . showString " e" . showString (toSub <$> concatMap show es)
 
 instance (Num a, KnownSignature σs, IsString a) => IsString (Multivector σs a) where
   fromString = _unital . fromString
