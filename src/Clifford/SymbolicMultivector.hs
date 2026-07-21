@@ -18,7 +18,7 @@ import Clifford.Signature (KnownSignature)
 import Clifford.Util (toSub, toSuper)
 import Data.Traversable (mapAccumL)
 
-type SymbolicTerm var = Polynomial var Int
+type SymbolicTerm = Polynomial Int
 
 type SymbolicMultivector var σs = Multivector σs (SymbolicTerm var)
 

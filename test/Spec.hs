@@ -2,16 +2,15 @@
 
 module Main (main) where
 
-import Clifford.Multivector (Multivector, basisBlades, lcompl, rcompl, rev, wedge)
-import Clifford.Polynomial (Polynomial)
+import Clifford.Multivector (basisBlades, lcompl, rcompl, rev, wedge)
 import Clifford.Signature (KnownSignature, Metric (..), Signature (..))
-import Clifford.SymbolicMultivector (forGrades)
+import Clifford.SymbolicMultivector (SymbolicMultivector, forGrades)
 import Data.Foldable (for_)
 import Test.Hspec
 
 type Var = (Int, Int)
 
-type TestMV σs = Multivector σs (Polynomial Var Int)
+type TestMV σs = SymbolicMultivector Var σs
 
 generic :: forall σs. (KnownSignature σs) => Int -> TestMV σs
 generic namespace = forGrades [(namespace, ix) | ix <- [0 ..]] (const True)

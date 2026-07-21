@@ -1,4 +1,4 @@
-module Clifford.Util (toSuper, toSub) where
+module Clifford.Util where
 
 toSuper :: Char -> Char
 toSuper '0' = '⁰'
@@ -25,3 +25,7 @@ toSub '7' = '₇'
 toSub '8' = '₈'
 toSub '9' = '₉'
 toSub c = c
+
+-- Join a non-empty list of 'ShowS' with a separator.
+joinS :: ShowS -> [ShowS] -> ShowS
+joinS sep = foldr1 (\x y -> x . sep . y)

@@ -35,7 +35,7 @@ import Clifford.Signature
     SSignature (..),
     Signature (..),
   )
-import Clifford.Util (toSub)
+import Clifford.Util (joinS, toSub)
 import Data.String (IsString (..))
 
 -- | A multivector in a Clifford algebra of a given 'Signature'.
@@ -237,7 +237,7 @@ instance (Eq a, Num a, Show a) => Show (Multivector σs a) where
   showsPrec prec mv = case toBasisList mv of
     [] -> showChar '0'
     [a] -> showTerm a
-    as -> showParen (prec > 6) $ foldr1 (\l r -> l . showString " + " . r) (showTerm <$> as)
+    as -> showParen (prec > 6) $ joinS (showString " + ") (showTerm <$> as)
     where
       showTerm (a, []) = showsPrec 7 a
       showTerm (1, es) = showString "e" . showString (toSub <$> concatMap show es)
