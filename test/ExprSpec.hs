@@ -9,33 +9,33 @@ import Test.QuickCheck
 
 type Var = Char
 
-esimplify :: Expr a -> Expr a
-esimplify (Lit n) = elit n
+esimplify :: (Ord s, Num s) => Expr s a -> Expr s a
+esimplify (Scalar n) = elit n
 esimplify (Var a) = evar a
 esimplify (Neg e) = eneg (esimplify e)
 esimplify (Sum es) = esum (esimplify <$> es)
 esimplify (Prod es) = eprod (esimplify <$> es)
 esimplify (Pow e n) = epow (esimplify e) n
 
-ecanonical :: Expr a -> Bool
+ecanonical :: (Ord s, Num s) => Expr s a -> Bool
 ecanonical (Var _) = True
 ecanonical (Neg e) = case e of
   Neg _ -> False
   Sum _ -> False
-  Lit 0 -> False
+  Scalar 0 -> False
   _ -> ecanonical e
 ecanonical (Pow e n) = case e of
   Pow _ _ -> False
-  Lit _ -> False
+  Scalar _ -> False
   Neg _ -> False
   _ -> n > 1 && ecanonical e
-ecanonical (Lit n) = n >= 0
+ecanonical (Scalar n) = n >= 0
 ecanonical (Sum es) = case es of
   eh : et@(_ : _) ->
     and
       [ all (\case Sum _ -> False; _ -> True) es,
-        all (\case Lit _ -> False; Neg (Lit _) -> False; _ -> True) et,
-        case eh of Lit 0 -> False; _ -> True,
+        all (\case Scalar _ -> False; Neg (Scalar _) -> False; _ -> True) et,
+        case eh of Scalar 0 -> False; _ -> True,
         all ecanonical es
       ]
   _ -> False
@@ -44,13 +44,13 @@ ecanonical (Prod es) = case es of
     and
       [ all (\case Prod _ -> False; _ -> True) es,
         all (\case Neg _ -> False; _ -> True) es,
-        all (\case Lit _ -> False; _ -> True) et,
-        case eh of Lit n -> n >= 2; _ -> True,
+        all (\case Scalar _ -> False; _ -> True) et,
+        case eh of Scalar n -> n >= 2; _ -> True,
         all ecanonical es
       ]
   _ -> False
 
-genExpr :: Gen (Expr Var)
+genExpr :: Gen (Expr Integer Var)
 genExpr = sized go
   where
     go n
@@ -68,19 +68,19 @@ genExpr = sized go
       vectorOf k (go (n `div` max 1 k))
     leaf =
       oneof
-        [ Lit <$> choose (-4, 4),
+        [ Scalar <$> choose (-4, 4),
           Var <$> elements "xyz"
         ]
 
-shrinkExpr :: Expr Var -> [Expr Var]
-shrinkExpr (Lit n) = Lit <$> shrink n
+shrinkExpr :: (Arbitrary s) => Expr s Var -> [Expr s Var]
+shrinkExpr (Scalar n) = Scalar <$> shrink n
 shrinkExpr (Var _) = []
 shrinkExpr (Neg e) = e : (Neg <$> shrinkExpr e)
 shrinkExpr (Sum es) = es <> (Sum <$> shrinkList shrinkExpr es)
 shrinkExpr (Prod es) = es <> (Prod <$> shrinkList shrinkExpr es)
 shrinkExpr (Pow e n) = e : [Pow e' n | e' <- shrinkExpr e] <> [Pow e n' | n' <- shrink n, n' >= 0]
 
-forExpr :: (Testable prop) => (Expr Var -> prop) -> Property
+forExpr :: (Testable prop) => (Expr Integer Var -> prop) -> Property
 forExpr = forAllShrink genExpr shrinkExpr
 
 spec :: Spec
@@ -88,7 +88,7 @@ spec = describe "esimplify" $ do
   prop "is idempotent" $ forExpr $ \e ->
     esimplify (esimplify e) === esimplify e
   prop "preserves the value of the expression" $ forExpr $ \e ->
-    eevaluate (env <$> esimplify e) === eevaluate (env <$> e)
+    eevaluate env (esimplify e) === eevaluate env e
   prop "simplify produces a canonical expression" $ forExpr $ \e ->
     ecanonical (esimplify e)
   prop "ecanonical implies esimplify fixpoint" $ forExpr $ \e ->
