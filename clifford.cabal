@@ -42,6 +42,7 @@ library
   hs-source-dirs:  src
   exposed-modules:
     Clifford.CodeGen
+    Clifford.Expr
     Clifford.Multivector
     Clifford.Polynomial
     Clifford.Signature
