@@ -66,6 +66,10 @@ test-suite clifford-test
   type:           exitcode-stdio-1.0
   hs-source-dirs: test
   main-is:        Spec.hs
+  other-modules:
+    ExprSpec
+    MultivectorSpec
+
   build-depends:
     , clifford
     , hspec

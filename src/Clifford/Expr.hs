@@ -2,7 +2,17 @@
 {-# LANGUAGE LambdaCase #-}
 {-# OPTIONS_GHC -Wno-name-shadowing #-}
 
-module Clifford.Expr (Expr (..), elit, eneg, esum, eprod, epow, evar, eevaluate) where
+module Clifford.Expr
+  ( Expr (..),
+    elit,
+    eneg,
+    esum,
+    eprod,
+    epow,
+    evar,
+    eevaluate,
+  )
+where
 
 import Control.Monad (liftM2)
 
@@ -13,7 +23,7 @@ data Expr a
   | Sum [Expr a] -- at least 2 elements
   | Prod [Expr a] -- at least 2 elements
   | Pow (Expr a) Int -- non-negative exponent
-  deriving stock (Eq, Functor, Foldable, Traversable)
+  deriving stock (Eq, Show, Functor, Foldable, Traversable)
 
 instance Applicative Expr where
   pure = Var
@@ -87,7 +97,7 @@ eprod es = case foldr step (1, []) es of
 epow :: Expr a -> Int -> Expr a
 epow _ n | n < 0 = error "epos: negative exponent"
 epow _ 0 = 1
-epow (Lit n) m = Lit (n ^ m)
+epow (Lit n) m = elit (n ^ m)
 epow e 1 = e
 epow (Pow e n) m = epow e (n * m)
 epow (Neg e) n = let e' = epow e n in if even n then e' else eneg e'
