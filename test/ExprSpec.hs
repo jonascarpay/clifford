@@ -1,5 +1,6 @@
 {-# LANGUAGE DerivingStrategies #-}
 {-# LANGUAGE LambdaCase #-}
+{-# LANGUAGE OverloadedStrings #-}
 
 module ExprSpec (spec) where
 
@@ -85,6 +86,13 @@ forExpr = forAllShrink genExpr shrinkExpr
 
 spec :: Spec
 spec = do
+  describe "Num normalization" $ do
+    let itExpr :: String -> Expr Int String -> Expr Int String -> Spec
+        itExpr str expc got = it str (shouldBe expc got)
+    itExpr "multiplication is prod" ("a" * "b") (Prod [Var "a", Var "b"])
+    itExpr "post-multiplication by a scalar is scaling" ("a" * 3) (Scale 3 (Var "a"))
+    itExpr "pre-multiplication by a scalar is scaling" (3 * "a") (Scale 3 (Var "a"))
+    itExpr "evaluates arithmetic" ((1 + 2) * (3 - 4)) (Scalar (-3))
   describe "esimplify" $ do
     prop "is idempotent" $ forExpr $ \e ->
       esimplify (esimplify e) === esimplify e

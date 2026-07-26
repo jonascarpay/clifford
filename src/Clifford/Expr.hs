@@ -15,6 +15,7 @@ module Clifford.Expr
 where
 
 import Control.Monad (liftM2)
+import Data.String (IsString (..))
 
 -- | An arithmetic expression over a ring @s@, with variables in @a@, to be rendered or pretty-printed.
 --
@@ -58,6 +59,9 @@ instance (Eq s, Num s) => Num (Expr s a) where
   negate = escale (-1)
   abs = error "not implemented"
   signum = error "not implemented"
+
+instance (IsString a) => IsString (Expr s a) where
+  fromString = Var . fromString
 
 escalar :: s -> Expr s a
 escalar = Scalar
