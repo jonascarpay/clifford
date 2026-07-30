@@ -1,6 +1,7 @@
 {-# LANGUAGE DataKinds #-}
 {-# LANGUAGE DerivingStrategies #-}
 {-# LANGUAGE GADTs #-}
+{-# LANGUAGE RecordWildCards #-}
 {-# LANGUAGE StandaloneDeriving #-}
 {-# LANGUAGE StrictData #-}
 {-# OPTIONS_GHC -Wno-name-shadowing #-}
@@ -26,16 +27,18 @@ module Clifford.Multivector
     rcontr,
     basisBlades,
     basisVectors,
+    mvfold,
   )
 where
 
+import Clifford.Notation (Notation (..), foldTerms, unicodeMath)
 import Clifford.Signature
   ( KnownSignature (signatureVal),
     SMetric (..),
     SSignature (..),
     Signature (..),
   )
-import Clifford.Util (joinS, toSub)
+import Clifford.Util (showSub)
 import Data.String (IsString (..))
 
 -- | A multivector in a Clifford algebra of a given 'Signature'.
@@ -233,15 +236,8 @@ instance (KnownSignature σs) => Applicative (MV σs) where
   pure = _sigReplicate signatureVal
   liftA2 = liftMV2
 
-instance (Eq a, Num a, Show a) => Show (Multivector σs a) where
-  showsPrec prec mv = case toBasisList mv of
-    [] -> showChar '0'
-    [a] -> showTerm a
-    as -> showParen (prec > 6) $ joinS (showString " + ") (showTerm <$> as)
-    where
-      showTerm (a, []) = showsPrec 7 a
-      showTerm (1, es) = showString "e" . showString (toSub <$> concatMap show es)
-      showTerm (a, es) = showsPrec 7 a . showString " e" . showString (toSub <$> concatMap show es)
+instance (Ord a, Num a, Show a) => Show (Multivector σs a) where
+  showsPrec prec mv = mvfold (unicodeMath $ \bs _ -> showString $ 'e' : concatMap showSub bs) mv prec
 
 instance (Num a, KnownSignature σs, IsString a) => IsString (Multivector σs a) where
   fromString = _unital . fromString
@@ -263,3 +259,12 @@ basisVectors = go signatureVal id
     go :: forall σs' k. SSignature σs' -> (MV σs' a -> k) -> [k]
     go SSNil _ = []
     go (SSCons _ σs) k = k (_zero σs :+ _one σs) : (go σs (k . (:+ _zero σs)))
+
+mvfold :: forall σs coeff a. (Eq coeff, Num coeff) => Notation coeff [Int] a -> MV σs coeff -> a
+mvfold n@(Notation {..}) mv = foldTerms n positiveTerm (toBasisList mv)
+  where
+    positiveTerm :: coeff -> [Int] -> a
+    positiveTerm c [] = coeff c
+    positiveTerm c bs
+      | isUnit c = var bs 1
+      | otherwise = coeff c `lmul` var bs 1

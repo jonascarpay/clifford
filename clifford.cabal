@@ -43,6 +43,7 @@ library
   exposed-modules:
     Clifford.CodeGen
     Clifford.Multivector
+    Clifford.Notation
     Clifford.Polynomial
     Clifford.Signature
     Clifford.SymbolicMultivector
@@ -65,7 +66,9 @@ test-suite clifford-test
   type:           exitcode-stdio-1.0
   hs-source-dirs: test
   main-is:        Spec.hs
-  other-modules:  MultivectorSpec
+  other-modules:
+    MultivectorSpec
+    PolynomialSpec
   build-depends:
     , clifford
     , hspec

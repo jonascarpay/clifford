@@ -1,4 +1,5 @@
 {-# LANGUAGE DerivingStrategies #-}
+{-# LANGUAGE RecordWildCards #-}
 {-# OPTIONS_GHC -Wno-name-shadowing #-}
 
 module Clifford.Polynomial
@@ -6,12 +7,15 @@ module Clifford.Polynomial
     pvar,
     pevaluate,
     plist,
+    plookup,
+    pscalar,
     pscale,
     psubst,
+    pfold,
   )
 where
 
-import Clifford.Util (joinS, toSuper)
+import Clifford.Notation (Notation (..), foldTerms, unicodeMath)
 import Data.Map (Map)
 import Data.Map qualified as Map
 import Data.String (IsString (..))
@@ -26,16 +30,29 @@ type Monomial var = Map var Int
 --
 -- > let x = pvar 'x'
 -- > (1 - 3 * x) ^ 2
--- 1 + (-6) 'x' + 9 'x'²
-newtype Polynomial coeff var = UnsafeMkPoly {unPoly :: Map (Monomial var) coeff}
+-- 1 - 6 'x' + 9 'x'²
+newtype Polynomial coeff var = UnsafeMkPoly (Map (Monomial var) coeff)
   deriving stock (Eq)
+
+-- | Ordered by the sign of the lowest-order term of the difference.
+-- The laws are checked in @PolynomialSpec@.
+instance (Num coeff, Ord var, Ord coeff) => Ord (Polynomial coeff var) where
+  compare (UnsafeMkPoly a) (UnsafeMkPoly b) = go $ Map.toAscList $ Map.unionWith (+) a (negate <$> b)
+    where
+      go [] = EQ
+      go ((_, 0) : cs) = go cs
+      go ((_, c) : _) = compare c 0
 
 mkPoly :: (Eq coeff, Num coeff) => Map (Monomial var) coeff -> Polynomial coeff var
 mkPoly = UnsafeMkPoly . Map.filter (/= 0)
 
+-- | Lift a coefficient into a polynomial.
+pscalar :: (Num coeff, Eq coeff, Ord var) => coeff -> Polynomial coeff var
+pscalar = mkPoly . Map.singleton mempty
+
 -- | Scale a polynomial by some constant.
 pscale :: (Eq coeff, Num coeff) => coeff -> Polynomial coeff var -> Polynomial coeff var
-pscale s = mkPoly . fmap (* s) . unPoly
+pscale s (UnsafeMkPoly p) = mkPoly $ fmap (* s) p
 
 -- | Lift a variable into a polynomial.
 pvar :: (Num coeff) => var -> Polynomial coeff var
@@ -60,6 +77,9 @@ pevaluate fExp (UnsafeMkPoly a) = sum . fmap (\(pp, c) -> evalPP pp * c) $ Map.t
 plist :: Polynomial coeff var -> [(coeff, [(var, Int)])]
 plist (UnsafeMkPoly a) = (\(pp, coeff) -> (coeff, Map.toList pp)) <$> Map.toList a
 
+plookup :: (Num coeff, Ord var) => [(var, Int)] -> Polynomial coeff var -> coeff
+plookup vs (UnsafeMkPoly p) = maybe 0 id $ Map.lookup (Map.fromListWith (+) vs) p
+
 instance (Num coeff, IsString var) => IsString (Polynomial coeff var) where
   fromString = pvar . fromString
 
@@ -69,29 +89,22 @@ instance (Eq coeff, Ord var, Num coeff) => Num (Polynomial coeff var) where
     (pp1, c1) <- Map.toList a
     (pp2, c2) <- Map.toList b
     return (Map.unionWith (+) pp1 pp2, c1 * c2)
-  negate = UnsafeMkPoly . fmap negate . unPoly
-  fromInteger = mkPoly . Map.singleton mempty . fromInteger
+  negate (UnsafeMkPoly p) = UnsafeMkPoly (negate <$> p)
+  fromInteger = pscalar . fromInteger
   abs = error "not implemented"
   signum = error "not implemented"
 
-instance (Show var, Eq coeff, Num coeff, Show coeff) => Show (Polynomial coeff var) where
-  showsPrec d (UnsafeMkPoly terms) = case Map.toList terms of
-    [] -> showString "0"
-    [term] -> showTerm d term
-    ts -> showParen (d > 6) $ joinS (showString " + ") (showTerm 7 <$> ts)
-    where
-      showTerm :: Int -> (Monomial var, coeff) -> ShowS
-      showTerm d (vars, 1) = showsMono d vars
-      showTerm d (vars, coeff)
-        | Map.null vars = showsPrec d coeff
-        | otherwise = showParen (d > 7) $ showsPrec 7 coeff . showChar ' ' . showsMono 7 vars
+instance (Show var, Ord coeff, Num coeff, Show coeff) => Show (Polynomial coeff var) where
+  showsPrec d p = pfold (unicodeMath (flip showsPrec)) p d
 
-      showsMono :: Int -> Monomial var -> ShowS
-      showsMono d vars = case Map.toList vars of
-        [] -> showString "1"
-        [factor] -> showFactor d factor
-        factors -> showParen (d > 7) $ joinS (showChar ' ') (showFactor 8 <$> factors)
+-- | Left-fold a polynomial using the specified notation.
+pfold :: forall coeff var a. Notation coeff var a -> Polynomial coeff var -> a
+pfold n@(Notation {..}) poly = foldTerms n positiveTerm (plist poly)
+  where
+    positiveTerm :: coeff -> [(var, Int)] -> a
+    positiveTerm c ((v, p) : vs) | isUnit c = vars (var v p) vs
+    positiveTerm c vs = vars (coeff c) vs
 
-      showFactor :: Int -> (var, Int) -> ShowS
-      showFactor d (var, 1) = showsPrec d var
-      showFactor d (var, pow) = showParen (d > 8) $ showsPrec 9 var . showString (toSuper <$> show pow)
+    vars :: a -> [(var, Int)] -> a
+    vars acc [] = acc
+    vars acc ((v, p) : vs) = vars (acc `lmul` var v p) vs
