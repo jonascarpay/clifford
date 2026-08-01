@@ -17,6 +17,7 @@ module Clifford.Multivector
     rcompl,
     lcompl,
     regressive,
+    mkScalar,
     cdot,
     gradeMap,
     bladeMap,
@@ -39,6 +40,7 @@ import Clifford.Signature
     Signature (..),
   )
 import Clifford.Util (showSub)
+import Data.List (sortOn)
 import Data.String (IsString (..))
 
 -- | A multivector in a Clifford algebra of a given 'Signature'.
@@ -79,8 +81,9 @@ _sigScalar sig zero one = go sig
     go SSNil = Scalar one
     go (SSCons _ σs) = go σs :+ _sigReplicate σs zero
 
-_unital :: forall σs a. (Num a, KnownSignature σs) => a -> MV σs a
-_unital = _sigScalar signatureVal 0
+-- TODO Rename scalar, rename this to scalar
+mkScalar :: forall σs a. (Num a, KnownSignature σs) => a -> MV σs a
+mkScalar = _sigScalar signatureVal 0
 
 _zero :: (Num a) => SSignature σs -> MV σs a
 _zero sig = _sigReplicate sig 0
@@ -214,8 +217,12 @@ cdot :: (Num a) => MV σs a -> MV σs a -> a
 cdot (Scalar a) (Scalar b) = a * b
 cdot (a :+ b) (c :+ d) = cdot a c + cdot b d
 
+-- | The non-zero components, as coefficient/blade pairs.
+--
+-- Ordered by grade, then lexicographically within each grade, e.g.
+-- [], [0], [1], [2], [0,1], [0,2], [1,2], [0,1,2]
 toBasisList :: forall σs a. (Num a, Eq a) => Multivector σs a -> [(a, [Int])]
-toBasisList = go [] [] 0
+toBasisList = sortOn (\(_, bs) -> (length bs, bs)) . go [] [] 0
   where
     go :: forall σs'. [Int] -> [(a, [Int])] -> Int -> Multivector σs' a -> [(a, [Int])]
     go grades k _ (Scalar a) = if a == 0 then k else (a, reverse grades) : k
@@ -227,7 +234,7 @@ instance (Num a, KnownSignature σs) => Num (MV σs a) where
   (+) = plus
   (-) = minus
   (*) = geometric
-  fromInteger = _unital . fromInteger
+  fromInteger = mkScalar . fromInteger
   negate = fmap negate
   abs = error "abs does not make sense for multivectors"
   signum = error "signum does not make sense for multivectors"
@@ -240,8 +247,9 @@ instance (Ord a, Num a, Show a) => Show (Multivector σs a) where
   showsPrec prec mv = mvfold (unicodeMath $ \bs _ -> showString $ 'e' : concatMap showSub bs) mv prec
 
 instance (Num a, KnownSignature σs, IsString a) => IsString (Multivector σs a) where
-  fromString = _unital . fromString
+  fromString = mkScalar . fromString
 
+-- TODO make this agree with toBasisList
 basisBlades :: forall σs a. (Num a, KnownSignature σs) => [MV σs a]
 basisBlades = go [] id signatureVal
   where

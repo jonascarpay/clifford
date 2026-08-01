@@ -24,9 +24,11 @@ import Data.String (IsString (..))
 type Monomial var = Map var Int
 
 -- | A multivariate polynomial, with coefficients of type `coeff` and variables of type `var`.
--- `var` is in the last position to support Monad-flavored variable lifting and substitution.
--- Polynomials are free commutative rings.
--- We use them to represent algebraic expressions involving addition, multiplication, integers, and variables.
+--
+-- Polynomials are useful to us as a way to represent simple arithmetic expressions involving scalars, variables, addition, negation, subtraction, and multiplication.
+-- More technically, multivectors are usually defined over commutative rings, and polynomials are _free_ commutative rings.
+--
+-- `var` is in the last position to support Monad-flavored variable lifting and substitution, with @pvar@ and @psubst@, respectively.
 --
 -- > let x = pvar 'x'
 -- > (1 - 3 * x) ^ 2
