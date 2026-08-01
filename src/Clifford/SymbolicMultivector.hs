@@ -4,20 +4,22 @@
 module Clifford.SymbolicMultivector
   ( SymbolicMultivector,
     StringVar (..),
-    forGrades,
-    forGrade,
-    forBlades,
+    svar,
+    -- forGrades,
+    -- forGrade,
+    -- forBlades,
     subscripts,
     Subscripted (..),
   )
 where
 
-import Clifford.Multivector (Multivector, bladeMap, gradeMap)
+import Clifford.Multivector (Multivector, bladeMap, gradeMap, mkScalar)
 import Clifford.Polynomial (Polynomial, pvar)
 import Clifford.Signature (KnownSignature)
 import Clifford.Util (toSub)
+import Data.Foldable (toList)
+import Data.List (elemIndex, findIndex, sortOn)
 import Data.String (IsString (..))
-import Data.Traversable (mapAccumL)
 
 -- | A symbolic multivector is a multivector over a free commutative ring, i.e. a polynomial.
 type SymbolicMultivector σs var = Multivector σs (Polynomial Int var)
@@ -45,31 +47,38 @@ instance Show Subscripted where
 subscripts :: String -> [Subscripted]
 subscripts sym = Subscript sym <$> [1 ..]
 
-generate :: (Ord var) => [var] -> Multivector σs Bool -> SymbolicMultivector σs var
-generate vars shape = snd $ mapAccumL f vars shape
+svar :: (KnownSignature σs, Ord var) => var -> SymbolicMultivector σs var
+svar = mkScalar . pvar
+
+-- | Fill every slot the shape marks with a variable, taken from the list in order.
+generate :: (Ord var) => (Int -> var) -> Multivector σs Bool -> SymbolicMultivector σs var
+generate vars shape = bladeMap assign shape
   where
-    f [] True = error "generate: Not enough variables"
-    f (v : vs) True = (vs, pvar v)
-    f vs False = (vs, 0)
+    table = sortOn (\bs -> (length bs, bs)) present
 
--- Should we just make these return `Subscripted`?
-forGrades ::
-  (Ord var, KnownSignature σs) =>
-  [var] ->
-  (Int -> Bool) ->
-  SymbolicMultivector σs var
-forGrades vars p = generate vars $ gradeMap (\grade () -> p grade) (pure ())
+    present = [bs | (bs, True) <- toList (bladeMap (,) shape)]
 
-forGrade ::
-  (Ord var, KnownSignature σs) =>
-  [var] ->
-  Int ->
-  SymbolicMultivector σs var
-forGrade vars p = generate vars $ gradeMap (\grade () -> p == grade) (pure ())
+    assign _ False = 0
+    assign bs True = maybe (error "impossible") (pvar . vars) (elemIndex bs table)
 
-forBlades ::
-  (Ord var, KnownSignature σs) =>
-  ([Int] -> Bool) ->
-  [var] ->
-  SymbolicMultivector σs var
-forBlades p ns = generate ns $ bladeMap (\blades () -> p blades) (pure ())
+-- -- Should we just make these return `Subscripted`?
+-- forGrades ::
+--   (Ord var, KnownSignature σs) =>
+--   [var] ->
+--   (Int -> Bool) ->
+--   SymbolicMultivector σs var
+-- forGrades vars p = generate vars $ gradeMap (\grade () -> p grade) (pure ())
+
+-- forGrade ::
+--   (Ord var, KnownSignature σs) =>
+--   [var] ->
+--   Int ->
+--   SymbolicMultivector σs var
+-- forGrade vars p = generate vars $ gradeMap (\grade () -> p == grade) (pure ())
+
+-- forBlades ::
+--   (Ord var, KnownSignature σs) =>
+--   ([Int] -> Bool) ->
+--   [var] ->
+--   SymbolicMultivector σs var
+-- forBlades p ns = generate ns $ bladeMap (\blades () -> p blades) (pure ())

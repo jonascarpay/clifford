@@ -78,8 +78,12 @@ unicodeMath var' = (Notation {..})
     isUnit = (== 1)
     zero _ = showString "0"
     coeff = flip showsPrec
-    var v 1 d = var' v d
-    var v p d = showParen (d > 8) $ var' v 9 . showString (showSuper p)
+    -- A variable is always an atom here, so it is rendered at function-argument
+    -- precedence: multiplication is juxtaposition, which is indistinguishable
+    -- from application, so a `Show` that renders as `Con a b` has to bracket
+    -- itself or `Con a b e₀` reads as a three-argument application.
+    var v 1 _ = var' v 11
+    var v p d = showParen (d > 8) $ var' v 11 . showString (showSuper p)
     neg t d = showParen (d > 6) $ showChar '-' . t 7
     lminus = infixlS 6 " - "
     lplus = infixlS 6 " + "

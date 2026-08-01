@@ -203,6 +203,13 @@ rcontr = go signatureVal
         bd = go σs (hat b) d
         bc = go σs b c
 
+byGrade :: Multivector σs a -> [[a]]
+byGrade (Scalar a) = [[a]]
+byGrade (a :+ b) = merge ([] : byGrade b) (byGrade a)
+  where
+    merge (x : xs) (y : ys) = (x <> y) : merge xs ys
+    merge xs ys = xs <> ys
+
 -- This is the same as treating every metric as degenerate
 wedge :: (Num a) => MV σs a -> MV σs a -> MV σs a
 wedge (Scalar a) (Scalar b) = Scalar (a * b)
