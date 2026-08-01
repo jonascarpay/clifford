@@ -11,7 +11,7 @@ import Clifford.Signature
 import Clifford.SymbolicMultivector
 import Control.Monad
 
-type Vec = SymbolicMultivector Subscripted PGA2D
+type Vec = SymbolicMultivector PGA2D Subscripted
 
 data Scalar2D a = Scalar2D
   { s :: a

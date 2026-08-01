@@ -1,105 +1,75 @@
 {-# LANGUAGE DerivingStrategies #-}
 
+-- | Utilities for working with symbolic multivectors, i.e. multivectors of polynomials.
 module Clifford.SymbolicMultivector
   ( SymbolicMultivector,
-    prettyPrint,
-    printSmv,
+    StringVar (..),
     forGrades,
     forGrade,
     forBlades,
-    subscripted,
+    subscripts,
     Subscripted (..),
   )
 where
 
-import Clifford.Multivector (Multivector, bladeMap, gradeMap, toBasisList)
-import Clifford.Polynomial (Polynomial, plist, pvar)
+import Clifford.Multivector (Multivector, bladeMap, gradeMap)
+import Clifford.Polynomial (Polynomial, pvar)
 import Clifford.Signature (KnownSignature)
-import Clifford.Util (toSub, toSuper)
+import Clifford.Util (toSub)
+import Data.String (IsString (..))
 import Data.Traversable (mapAccumL)
 
-type SymbolicTerm = Polynomial Int
+-- | A symbolic multivector is a multivector over a free commutative ring, i.e. a polynomial.
+type SymbolicMultivector σs var = Multivector σs (Polynomial Int var)
 
-type SymbolicMultivector var σs = Multivector σs (SymbolicTerm var)
+-- | A wrapper around string that hides the quotation marks in its Show instance.
+newtype StringVar = StringVar String
+  deriving newtype (Eq, Ord)
 
-data Subscripted = Subscripted String Int
+instance Show StringVar where
+  show (StringVar str) = str
+
+instance IsString StringVar where
+  fromString = StringVar
+
+-- | A variable consisting of a string and an index.
+--
+-- > print $ Subscript "a" 1
+-- a₁
+data Subscripted = Subscript String Int
   deriving stock (Eq, Ord)
 
 instance Show Subscripted where
-  show (Subscripted sym n) = sym <> fmap toSub (show n)
+  show (Subscript sym n) = sym <> fmap toSub (show n)
 
-subscripted :: String -> [Subscripted]
-subscripted sym = [Subscripted sym ix | ix <- [1 ..]]
+subscripts :: String -> [Subscripted]
+subscripts sym = Subscript sym <$> [1 ..]
 
-generate :: (Ord var) => [var] -> Multivector σs Bool -> SymbolicMultivector var σs
+generate :: (Ord var) => [var] -> Multivector σs Bool -> SymbolicMultivector σs var
 generate vars shape = snd $ mapAccumL f vars shape
   where
     f [] True = error "generate: Not enough variables"
     f (v : vs) True = (vs, pvar v)
     f vs False = (vs, 0)
 
+-- Should we just make these return `Subscripted`?
 forGrades ::
   (Ord var, KnownSignature σs) =>
   [var] ->
   (Int -> Bool) ->
-  SymbolicMultivector var σs
+  SymbolicMultivector σs var
 forGrades vars p = generate vars $ gradeMap (\grade () -> p grade) (pure ())
 
 forGrade ::
   (Ord var, KnownSignature σs) =>
   [var] ->
   Int ->
-  SymbolicMultivector var σs
+  SymbolicMultivector σs var
 forGrade vars p = generate vars $ gradeMap (\grade () -> p == grade) (pure ())
 
 forBlades ::
   (Ord var, KnownSignature σs) =>
   ([Int] -> Bool) ->
   [var] ->
-  SymbolicMultivector var σs
+  SymbolicMultivector σs var
 forBlades p ns = generate ns $ bladeMap (\blades () -> p blades) (pure ())
-
-printSmv :: (Ord namespace, Show namespace) => SymbolicMultivector namespace σs -> IO ()
-printSmv = putStrLn . prettyPrint
-
--- | Render a symbolic multivector, e.g. @(3 a + 2 b²) e₀₁ - c e₃@.
-prettyPrint :: (Ord namespace, Show namespace) => SymbolicMultivector namespace σs -> String
-prettyPrint mv = case toBasisList mv of
-  [] -> "0"
-  terms -> joinSum (fmap showTerm terms)
-
-showTerm :: (Show namespace) => (SymbolicTerm namespace, [Int]) -> String
-showTerm (poly, []) = showPoly False poly
-showTerm (poly, indices) = case plist poly of
-  [(1, [])] -> basis
-  [(-1, [])] -> "-" <> basis
-  _ -> showPoly True poly <> " " <> basis
-  where
-    basis = "e" <> concatMap (fmap toSub . show) indices
-
-showPoly :: (Show var) => Bool -> SymbolicTerm var -> String
-showPoly inProduct poly = case plist poly of
-  [] -> "0"
-  [m] -> showMonomial m
-  ms -> parensIf inProduct (joinSum (fmap showMonomial ms))
-
-parensIf :: Bool -> String -> String
-parensIf True s = "(" <> s <> ")"
-parensIf False s = s
-
-joinSum :: [String] -> String
-joinSum [] = "0"
-joinSum (t : ts) = t <> concatMap step ts
-  where
-    step ('-' : rest) = " - " <> rest
-    step s = " + " <> s
-
-showMonomial :: (Show var) => (Int, [(var, Int)]) -> String
-showMonomial (coeff, []) = show coeff
-showMonomial (1, vars) = unwords (fmap showVar vars)
-showMonomial (-1, vars) = "-" <> unwords (fmap showVar vars)
-showMonomial (coeff, vars) = unwords (show coeff : fmap showVar vars)
-
-showVar :: (Show var) => (var, Int) -> String
-showVar (v, 1) = show v
-showVar (v, p) = show v <> fmap toSuper (show p)

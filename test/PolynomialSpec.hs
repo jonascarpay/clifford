@@ -1,29 +1,17 @@
 {-# LANGUAGE DerivingStrategies #-}
+{-# LANGUAGE OverloadedStrings #-}
 
 module PolynomialSpec (spec) where
 
 import Clifford.Notation (ringFold)
 import Clifford.Polynomial (Polynomial, pevaluate, pfold, plist, pscalar, pscale, psubst, pvar)
+import Clifford.SymbolicMultivector (StringVar)
 import Control.Monad (forM_)
-import GHC.Generics (Generic)
 import Test.Hspec
 import Test.Hspec.QuickCheck (prop)
 import Test.QuickCheck
 
-data Var = X | Y | Z
-  deriving stock (Eq, Ord, Generic)
-
-instance Show Var where
-  show X = "x"
-  show Y = "y"
-  show Z = "z"
-
-instance Arbitrary Var where
-  arbitrary = elements [X, Y, Z]
-
-instance CoArbitrary Var
-
-newtype P = P {unP :: Polynomial Int Var}
+newtype P = P {unP :: Polynomial Int Char}
   deriving newtype (Eq, Ord, Num, Show)
 
 instance Arbitrary P where
@@ -31,7 +19,7 @@ instance Arbitrary P where
     where
       term = do
         c <- choose (-3, 3)
-        vs <- resize 3 (listOf arbitrary)
+        vs <- resize 3 (listOf (elements "xyz"))
         pure $ pscale c (product (pvar <$> vs))
 
   -- Shrink by dropping whole terms.
@@ -91,7 +79,7 @@ foldSpec = describe "pfold" $ do
 showSpec :: Spec
 showSpec = describe "show" $ forM_ showExamples $ \(val, str) -> it str $ show val `shouldBe` str
 
-showExamples :: [(Polynomial Int Var, String)]
+showExamples :: [(Polynomial Int StringVar, String)]
 showExamples =
   [ (0, "0"),
     (1, "1"),
@@ -99,5 +87,5 @@ showExamples =
     (-(x - y) ^ (3 :: Int), "-3 x y² + 3 x² y - x³ + y³")
   ]
   where
-    x = pvar X
-    y = pvar Y
+    x = "x"
+    y = "y"

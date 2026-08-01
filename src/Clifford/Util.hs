@@ -37,7 +37,3 @@ toSub '-' = '₋'
 toSub '+' = '₊'
 toSub ' ' = ' '
 toSub c = error $ "Can't subscript " <> show c
-
--- Join a non-empty list of 'ShowS' with a separator.
-joinS :: ShowS -> [ShowS] -> ShowS
-joinS sep = foldr1 (\x y -> x . sep . y)

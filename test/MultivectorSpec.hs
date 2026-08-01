@@ -1,18 +1,18 @@
 {-# LANGUAGE DataKinds #-}
 {-# LANGUAGE DerivingStrategies #-}
+{-# LANGUAGE OverloadedStrings #-}
 {-# OPTIONS_GHC -Wno-incomplete-uni-patterns #-}
 
 module MultivectorSpec (spec) where
 
-import Clifford.Multivector (Multivector, basisBlades, basisVectors, lcompl, mkScalar, rcompl, rev, wedge)
-import Clifford.Polynomial (Polynomial, pvar)
+import Clifford.Multivector (Multivector, basisBlades, basisVectors, lcompl, rcompl, rev, wedge)
 import Clifford.Signature (KnownSignature, PGA2D, VGA2D)
-import Clifford.SymbolicMultivector (SymbolicMultivector, forGrades)
+import Clifford.SymbolicMultivector (StringVar, SymbolicMultivector, forGrades)
 import Control.Monad (forM_)
 import Data.Foldable (for_)
 import Test.Hspec
 
-type TestMV σs = SymbolicMultivector (Int, Int) σs
+type TestMV σs = SymbolicMultivector σs (Int, Int)
 
 generic :: forall σs. (KnownSignature σs) => Int -> TestMV σs
 generic namespace = forGrades [(namespace, ix) | ix <- [0 ..]] (const True)
@@ -86,7 +86,7 @@ showExamples =
     [e0, e1] = basisVectors
 
 -- | A multivector of polynomials, where the coefficient has to parenthesize itself.
-symbolicExamples :: [(Multivector VGA2D (Polynomial Int Var), String)]
+symbolicExamples :: [(SymbolicMultivector VGA2D StringVar, String)]
 symbolicExamples =
   [ (x * e0, "x e₀"),
     ((x + y) * e0, "(x + y) e₀"),
@@ -100,12 +100,5 @@ symbolicExamples =
   ]
   where
     [e0, e1] = basisVectors
-    x = mkScalar $ pvar X
-    y = mkScalar $ pvar Y
-
-data Var = X | Y
-  deriving stock (Eq, Ord)
-
-instance Show Var where
-  show X = "x"
-  show Y = "y"
+    x = "x"
+    y = "y"
