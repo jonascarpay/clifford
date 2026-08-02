@@ -142,26 +142,32 @@ renderBinaryOps rets ops = do
 
 unaryOpsPga2d :: UnaryOpsTable PGA2D
 unaryOpsPga2d =
-  [ ("squared_norm", \v -> rev v * v, [scalar, line, point, motor, flector]), -- Null for Pseudoscalar
-    ("componentwise_squared_norm", \v -> mkScalar $ cdot v v, structsPga2d),
-    ("reverse", rev, [motor, flector]),
+  [ ("weight_squared_norm", \v -> rev v * v, [scalar, line, point, motor, flector]), -- Null for Pseudoscalar
+    ("componentwise_squared_norm", \v -> mkScalar (cdot v v), structsPga2d),
+    ("bulk_squared_norm", \v -> rev (rcompl v) * (rcompl v), [line, point, motor, flector, pscalar]), -- null for scalar
+    ("weight", weight, [scalar, line, point, motor, flector]), -- null for pseudoscalar
+    ("bulk", bulk, [line, point, pscalar, motor, flector]), -- null for scalar
+    ("reverse", rev, structsPga2d),
     ("negate", negate, structsPga2d),
-    ("dual", rcompl, [line, point])
+    ("dual", rcompl, [line, point]) -- what's the proper metric norm?
   ]
+  where
 
 binaryOpsPga2d :: BinaryOpsTable PGA2D
 binaryOpsPga2d =
   [ ("plus", (+), [(a, a) | a <- structsPga2d]),
     ("minus", (-), [(a, a) | a <- structsPga2d]),
     ("scale", (*), [(scalar, a) | a <- structsPga2d]),
-    ("meet", wedge, [(line, line)]),
-    ("join", regressive, [(point, point), (point, line)]),
+    ("meet", wedge, [(line, line), (line, point), (point, line)]),
+    ("join", regressive, [(point, point), (point, line), (line, point)]),
     ("sandwich", \a op -> hat op * a * rev op, (liftA2 (,) ops ops)),
     ("compose", (*), [(a, b) | a <- ops, b <- ops]),
-    ("drop", lcontr, [(line, point)])
+    ("drop", lcontr, [(line, point)]),
+    ("dot", lcontr, [(line, line)])
   ]
   where
     ops = [line, point, motor, flector]
+    grades = [scalar, line, point, pscalar]
 
 main :: IO ()
 main = do

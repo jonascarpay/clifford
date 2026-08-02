@@ -13,6 +13,8 @@ module Clifford.Multivector
     rev,
     normSquared,
     gradeProject,
+    weight,
+    bulk,
     wedge,
     hat,
     rcompl,
@@ -128,6 +130,26 @@ normSquared a = scalar (rev a * a)
 
 gradeProject :: (Num a) => Int -> MV σs a -> MV σs a
 gradeProject grade = gradeMap $ \n a -> if grade == n then a else 0
+
+-- | The parts that have no degenerate basis elements.
+-- @v = weight v + bulk v@
+weight :: forall σs a. (Num a, KnownSignature σs) => MV σs a -> MV σs a
+weight = go signatureVal
+  where
+    go :: forall σs'. SSignature σs' -> MV σs' a -> MV σs' a
+    go SSNil s = s
+    go (SSCons SDegenerate σs) (a :+ b) = go σs a :+ (0 <$ b)
+    go (SSCons _ σs) (a :+ b) = go σs a :+ go σs b
+
+-- | The parts that have a degenerate basis elements.
+-- @v = weight v + bulk v@
+bulk :: forall σs a. (Num a, KnownSignature σs) => MV σs a -> MV σs a
+bulk = go signatureVal
+  where
+    go :: forall σs'. SSignature σs' -> MV σs' a -> MV σs' a
+    go SSNil _ = Scalar 0
+    go (SSCons SDegenerate σs) (a :+ b) = go σs a :+ b
+    go (SSCons _ σs) (a :+ b) = go σs a :+ go σs b
 
 scalar :: MV σs a -> a
 scalar (Scalar a) = a
