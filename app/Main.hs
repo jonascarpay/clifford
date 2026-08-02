@@ -1,6 +1,9 @@
 {-# LANGUAGE DataKinds #-}
 {-# LANGUAGE DerivingStrategies #-}
+{-# LANGUAGE DuplicateRecordFields #-}
+{-# LANGUAGE GADTs #-}
 {-# LANGUAGE OverloadedRecordDot #-}
+{-# LANGUAGE RecordWildCards #-}
 {-# OPTIONS_GHC -Wno-incomplete-uni-patterns #-}
 
 module Main (main) where
@@ -45,11 +48,22 @@ type RStruct = Struct (Polynomial Int Var)
 
 type Vec σs = SymbolicMultivector σs Var
 
--- fromDual :: MV σs a -> MV σs a -> MV (Degenerate :* σs) a
--- fromDual = (:+)
---
--- toDual :: MV (Degenerate :* σs) a -> (MV σs a, MV σs a)
--- toDual (a :+ b) = (a, b)
+-- | PGA -> VGA, by discarding the ideal part
+euclidean :: MV (Degenerate :* σs) a -> MV σs a
+euclidean (a :+ _) = a
+
+-- | VGA -> PGA, by simple embedding
+homogeneous :: (Num a, KnownSignature σs) => MV σs a -> MV (Degenerate :* σs) a
+homogeneous v = v :+ 0
+
+-- | A VGA vector as the PGA point at that position, with unit weight.
+toPoint :: (Num a, KnownSignature σs) => MV σs a -> MV (Degenerate :* σs) a
+toPoint p = rcompl (p :+ 1)
+
+-- | A PGA point as its VGA position vector. Only correct for weight-1 points:
+-- 'Ring' has no division, so the generated code cannot normalize.
+fromPoint :: (Num a) => MV (Degenerate :* σs) a -> MV σs a
+fromPoint = euclidean . lcompl
 
 -- | The metric dot product.
 --
@@ -120,6 +134,13 @@ unaryOp name op rets a =
     [a.name]
     (projectInto (op (mkVec a 0)) rets)
 
+-- | Like 'unaryOp', with a result in a different algebra.
+-- The generated function name also contains the return type.
+convertOp :: (KnownSignature σs) => String -> (Vec σs -> Vec τs) -> [BStruct τs] -> BStruct σs -> Lines
+convertOp name op rets a =
+  let ret = projectInto (op (mkVec a 0)) rets
+   in renderFn (intercalate "_" [name, a.name, ret.name]) [a.name] ret
+
 binaryOp :: (KnownSignature σs) => String -> (Vec σs -> Vec σs -> Vec σs) -> [BStruct σs] -> BStruct σs -> BStruct σs -> Lines
 binaryOp name op rets a b =
   renderFn
@@ -143,6 +164,15 @@ renderUnaryOps rets ops = do
     forM_ args $ \arg ->
       putStrLn . unlines $ unaryOp opname op rets arg
 
+type ConversionTable σs τs = [(String, Vec σs -> Vec τs, [BStruct σs])]
+
+renderConversions :: (KnownSignature σs) => String -> [BStruct τs] -> ConversionTable σs τs -> IO ()
+renderConversions title rets convs = do
+  putStrLn $ "//// " <> title <> " ////"
+  forM_ convs $ \(opname, op, args) ->
+    forM_ args $ \arg ->
+      putStrLn . unlines $ convertOp opname op rets arg
+
 type BinaryOpsTable σs = [(String, Vec σs -> Vec σs -> Vec σs, [(BStruct σs, BStruct σs)])]
 
 renderBinaryOps :: (KnownSignature σs) => [BStruct σs] -> BinaryOpsTable σs -> IO ()
@@ -153,21 +183,29 @@ renderBinaryOps rets ops = do
     forM_ args $ \(a, b) ->
       putStrLn . unlines $ binaryOp opname op rets a b
 
+data Vga2d = Vga2d {scalar, vector, pscalar, rotor :: BStruct VGA2D}
+
+vga2dStructs :: Vga2d
+vga2dStructs = Vga2d {..}
+  where
+    [x, y] = basisVectors :: [Vec VGA2D]
+    scalar = Struct "Scalar" [("s", 1)]
+    vector = Struct "Vector" [("x", x), ("y", y)]
+    pscalar = Struct "PScalar" [("xy", x * y)]
+    rotor = Struct "Rotor" (scalar.fields <> pscalar.fields)
+
+vga2dAll :: [BStruct VGA2D]
+vga2dAll = [v.scalar, v.vector, v.pscalar, v.rotor] where v = vga2dStructs
+
 vga2d :: IO ()
 vga2d = do
   renderUpcasts structs
   renderUnaryOps structs unaryOps
   renderBinaryOps structs binaryOps
   where
-    [x, y] = basisVectors :: [Vec VGA2D]
+    Vga2d {..} = vga2dStructs
 
-    scalar, vector, pscalar, rotor :: BStruct VGA2D
-    scalar = Struct "Scalar" [("s", 1)]
-    vector = Struct "Vector" [("x", x), ("y", y)]
-    pscalar = Struct "PScalar" [("xy", x * y)]
-    rotor = Struct "Rotor" (scalar.fields <> pscalar.fields)
-
-    structs = [scalar, vector, pscalar, rotor]
+    structs = vga2dAll
     ops = [vector, rotor]
 
     unaryOps :: UnaryOpsTable VGA2D
@@ -188,22 +226,30 @@ vga2d = do
         ("dot", dot, [(vector, vector)])
       ]
 
-vga3d :: IO ()
-vga3d = do
-  renderUpcasts structs
-  renderUnaryOps structs unaryOps
-  renderBinaryOps structs binaryOps
+data Vga3d = Vga3d {scalar, vector, bivector, pscalar, rotor :: BStruct VGA3D}
+
+vga3dStructs :: Vga3d
+vga3dStructs = Vga3d {..}
   where
     [x, y, z] = basisVectors :: [Vec VGA3D]
-
-    scalar, vector, bivector, pscalar, rotor :: BStruct VGA3D
     scalar = Struct "Scalar" [("s", 1)]
     vector = Struct "Vector" [("x", x), ("y", y), ("z", z)]
     bivector = Struct "Bivector" [("yz", y * z), ("zx", z * x), ("xy", x * y)]
     pscalar = Struct "PScalar" [("xyz", x * y * z)]
     rotor = Struct "Rotor" (scalar.fields <> bivector.fields)
 
-    structs = [scalar, vector, bivector, pscalar, rotor]
+vga3dAll :: [BStruct VGA3D]
+vga3dAll = [v.scalar, v.vector, v.bivector, v.pscalar, v.rotor] where v = vga3dStructs
+
+vga3d :: IO ()
+vga3d = do
+  renderUpcasts structs
+  renderUnaryOps structs unaryOps
+  renderBinaryOps structs binaryOps
+  where
+    Vga3d {..} = vga3dStructs
+
+    structs = vga3dAll
     ops = [vector, bivector, rotor]
 
     unaryOps :: UnaryOpsTable VGA3D
@@ -230,8 +276,24 @@ pga2d = do
   renderUpcasts structs
   renderUnaryOps structs unaryOps
   renderBinaryOps structs binaryOps
+  renderConversions "vga2d -> pga2d" structs fromVga
+  renderConversions "pga2d -> vga2d" vga2dAll toVga
   where
     [w, x, y] = basisVectors :: [Vec PGA2D]
+
+    vga = vga2dStructs
+
+    fromVga :: ConversionTable VGA2D PGA2D
+    fromVga =
+      [ ("convert", homogeneous, [vga.vector, vga.rotor]),
+        ("convert", toPoint, [vga.vector])
+      ]
+
+    toVga :: ConversionTable PGA2D VGA2D
+    toVga =
+      [ ("convert", euclidean, [line, motor]),
+        ("convert", fromPoint, [point])
+      ]
 
     scalar, line, point, pscalar, motor, flector :: BStruct PGA2D
     scalar = Struct "Scalar" [("s", 1)]
@@ -273,8 +335,24 @@ pga3d = do
   renderUpcasts structs
   renderUnaryOps structs unaryOps
   renderBinaryOps structs binaryOps
+  renderConversions "vga3d -> pga3d" structs fromVga
+  renderConversions "pga3d -> vga3d" vga3dAll toVga
   where
     [w, x, y, z] = basisVectors :: [Vec PGA3D]
+
+    vga = vga3dStructs
+
+    fromVga :: ConversionTable VGA3D PGA3D
+    fromVga =
+      [ ("convert", homogeneous, [vga.vector, vga.bivector, vga.rotor]),
+        ("convert", toPoint, [vga.vector])
+      ]
+
+    toVga :: ConversionTable PGA3D VGA3D
+    toVga =
+      [ ("convert", euclidean, [plane, line, motor]),
+        ("convert", fromPoint, [point])
+      ]
 
     scalar, plane, line, point, pscalar, dualScalar, motor, flector :: BStruct PGA3D
     scalar = Struct "Scalar" [("s", 1)]
