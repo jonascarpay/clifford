@@ -377,7 +377,7 @@ pga3d = do
         ("bulk_squared_norm", \v -> rev (rcompl v) * rcompl v, [plane, line, point, pscalar, motor, flector]), -- null for scalar
         ("weight", weight, [scalar, plane, line, point, dualScalar, motor, flector]), -- null for pseudoscalar
         ("bulk", bulk, [plane, line, point, pscalar, dualScalar, motor, flector]), -- null for scalar
-        ("reverse", rev, [scalar, plane, line, point, dualScalar, motor, flector]), -- identity for pseudoscalar
+        ("reverse", rev, [scalar, plane, line, point, motor, flector]), -- identity for pseudoscalar and dual scalar
         ("negate", negate, structs),
         ("dual", rcompl, [plane, line, point])
       ]
