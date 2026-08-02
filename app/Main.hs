@@ -387,6 +387,7 @@ pga3d = do
       [ ("plus", (+), [(a, a) | a <- structs]),
         ("minus", (-), [(a, a) | a <- structs]),
         ("scale", (*), [(scalar, a) | a <- structs]),
+        ("scale", (*), [(dualScalar, a) | a <- [line, motor, flector]]),
         ("meet", wedge, [(plane, plane), (plane, line), (line, plane), (plane, point), (point, plane), (line, line)]),
         ("join", regressive, [(point, point), (point, line), (line, point), (point, plane), (plane, point), (line, line)]),
         ("sandwich", \a op -> hat op * a * rev op, liftA2 (,) ops ops),
