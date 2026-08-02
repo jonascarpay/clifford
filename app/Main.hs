@@ -199,6 +199,13 @@ vga2dAll = [v.scalar, v.vector, v.pscalar, v.rotor] where v = vga2dStructs
 
 vga2d :: IO ()
 vga2d = do
+  putStrLn . unlines $
+    [ "#![allow(non_snake_case)]",
+      "#![allow(dead_code)]",
+      "",
+      "use super::*;",
+      "use crate::algebra::Ring;"
+    ]
   renderUpcasts structs
   renderUnaryOps structs unaryOps
   renderBinaryOps structs binaryOps
@@ -243,6 +250,13 @@ vga3dAll = [v.scalar, v.vector, v.bivector, v.pscalar, v.rotor] where v = vga3dS
 
 vga3d :: IO ()
 vga3d = do
+  putStrLn . unlines $
+    [ "#![allow(non_snake_case)]",
+      "#![allow(dead_code)]",
+      "",
+      "use super::*;",
+      "use crate::algebra::Ring;"
+    ]
   renderUpcasts structs
   renderUnaryOps structs unaryOps
   renderBinaryOps structs binaryOps
@@ -273,6 +287,14 @@ vga3d = do
 
 pga2d :: IO ()
 pga2d = do
+  putStrLn . unlines $
+    [ "#![allow(non_snake_case)]",
+      "#![allow(dead_code)]",
+      "",
+      "use super::super::vga2d::*;",
+      "use super::*;",
+      "use crate::algebra::Ring;"
+    ]
   renderUpcasts structs
   renderUnaryOps structs unaryOps
   renderBinaryOps structs binaryOps
@@ -333,6 +355,14 @@ pga2d = do
 
 pga3d :: IO ()
 pga3d = do
+  putStrLn . unlines $
+    [ "#![allow(non_snake_case)]",
+      "#![allow(dead_code)]",
+      "",
+      "use super::super::vga3d::*;",
+      "use super::*;",
+      "use crate::algebra::Ring;"
+    ]
   renderUpcasts structs
   renderUnaryOps structs unaryOps
   renderBinaryOps structs binaryOps
