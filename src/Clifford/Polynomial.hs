@@ -18,6 +18,7 @@ where
 import Clifford.Notation (Notation (..), foldTerms, unicodeMath)
 import Data.Map (Map)
 import Data.Map qualified as Map
+import Data.Maybe (fromMaybe)
 import Data.String (IsString (..))
 
 -- A (potentially empty) product of non-negative powers of variables, e.g. x^2 y^5
@@ -80,7 +81,7 @@ plist :: Polynomial coeff var -> [(coeff, [(var, Int)])]
 plist (UnsafeMkPoly a) = (\(pp, coeff) -> (coeff, Map.toList pp)) <$> Map.toList a
 
 plookup :: (Num coeff, Ord var) => [(var, Int)] -> Polynomial coeff var -> coeff
-plookup vs (UnsafeMkPoly p) = maybe 0 id $ Map.lookup (Map.fromListWith (+) vs) p
+plookup vs (UnsafeMkPoly p) = fromMaybe 0 $ Map.lookup (Map.fromListWith (+) vs) p
 
 instance (Num coeff, IsString var) => IsString (Polynomial coeff var) where
   fromString = pvar . fromString

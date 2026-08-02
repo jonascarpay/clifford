@@ -12,7 +12,18 @@ import Clifford.Polynomial (Polynomial, pfold)
 import Clifford.Signature
 import Clifford.SymbolicMultivector
 import Control.Monad
+import Data.Foldable
 import Data.List (intercalate)
+import Data.Set (Set)
+import Data.Set qualified as Set
+
+type Lines = [String]
+
+indent :: Lines -> Lines
+indent = fmap (\a -> ' ' : ' ' : a)
+
+braced :: String -> Lines -> Lines
+braced header body = (header <> " {") : indent body <> ["}"]
 
 data Var = Var Int String
   deriving stock (Eq, Ord)
@@ -24,6 +35,7 @@ data Struct a = Struct
   { name :: String,
     fields :: [(String, a)]
   }
+  deriving stock (Functor, Foldable, Traversable)
 
 type BStruct σs = Struct (Vec σs)
 
@@ -31,38 +43,25 @@ type RStruct = Struct (Polynomial Int Var)
 
 type Vec σs = SymbolicMultivector σs Var
 
-[w, x, y] = basisVectors :: [Vec PGA2D]
-
-scalar, line, point, pscalar, motor :: Struct (Vec PGA2D)
-scalar = Struct "Scalar" [("s", 1)]
-line = Struct "Line" [("w", w), ("x", x), ("y", y)]
-point = Struct "Point" [("wx", w * x), ("wy", w * y), ("xy", x * y)]
-pscalar = Struct "PScalar" [("wxy", w * x * y)]
-motor = Struct "Motor" [("s", 1), ("wx", w * x), ("wy", w * y), ("xy", x * y)]
-
-grades = [scalar, line, point, pscalar]
-
-unstruct :: Vec σs -> [Struct (Vec σs)] -> [Struct (Polynomial Int Var)]
-unstruct src dsts = do
-  dst <- dsts
-  let l = ((fmap . fmap) (cdot src) dst.fields)
-  guard (any ((/= 0) . snd) l)
-  pure $ dst {fields = l}
-
-project :: Vec σs -> [Vec σs] -> [Polynomial Int Var]
-project v vs = fmap (cdot v) vs
+projectInto :: forall σs. Vec σs -> [BStruct σs] -> RStruct
+projectInto src = if Set.null srcSupport then error "Empty source multivector" else go
+  where
+    support :: (Eq a, Num a) => Multivector σs a -> Set [Int]
+    support = Set.fromList . fmap snd . toBasisList
+    srcSupport = support src
+    go :: [BStruct σs] -> RStruct
+    go [] = error $ "No candidate struct represent " <> show src
+    go (c : cs) =
+      let cSup = mconcat $ support <$> toList c
+       in if srcSupport `Set.isSubsetOf` cSup
+            then cdot src <$> c
+            else go cs
 
 mkVec :: (KnownSignature σs) => Struct (Vec σs) -> Int -> Vec σs
 mkVec s ix = sum $ (\(arg, b) -> svar (Var ix arg) * b) <$> s.fields
 
-pairs :: [a] -> [(a, [a])]
-pairs [] = []
-pairs (a : as) = (a, a : as) : pairs as
-
-renderStruct :: RStruct -> String
-renderStruct rs =
-  unlines $
-    ["  " <> rs.name <> "{"] <> ["    " <> f <> ": " <> renderPoly v <> "," | (f, v) <- rs.fields] <> ["  }"]
+renderStruct :: RStruct -> Lines
+renderStruct rs = braced rs.name $ (\(f, v) -> f <> ": " <> renderPoly v <> ",") <$> rs.fields
 
 renderPoly :: Polynomial Int Var -> String
 renderPoly p =
@@ -87,56 +86,84 @@ renderPoly p =
     p
     ""
 
-renderFn :: String -> [String] -> String -> String -> String
-renderFn name args ret body =
-  unlines
-    [ concat [name, "<T: Ring>(", intercalate ", " (fmap (\(s, n) -> "a" <> show n <> ": " <> s <> "<T>") (zip args [0 :: Int ..])), ") -> ", ret, " {"],
-      body,
-      "}"
-    ]
+renderFn :: String -> [String] -> RStruct -> Lines
+renderFn name args ret =
+  let header = concat ["pub fn ", name, "<T: Ring>(", args', ") -> ", ret.name, "<T>"]
+      args' = intercalate ", " (fmap (\(s, n) -> "a" <> show n <> ": " <> s <> "<T>") (zip args [0 :: Int ..]))
+   in "#[rustfmt::skip]" : braced header (renderStruct ret)
 
-mkNormsquared :: forall σs. (KnownSignature σs) => [BStruct σs] -> BStruct σs -> String
-mkNormsquared grades s =
-  unlines
-    [ renderFn ("normsquared_" <> s.name) [s.name] resGrad.name (renderStruct resGrad) | resGrad <- unstruct r grades
-    ]
-  where
-    v :: Vec σs
-    v = mkVec s 0
-    r = gradeProject 0 $ rev v * v
+unaryOp :: (KnownSignature σs) => String -> (Vec σs -> Vec σs) -> [BStruct σs] -> BStruct σs -> Lines
+unaryOp name op rets a =
+  renderFn
+    (intercalate "_" [name, a.name])
+    [a.name]
+    (projectInto (op (mkVec a 0)) rets)
 
-mkWedge :: forall σs. (KnownSignature σs) => [BStruct σs] -> BStruct σs -> BStruct σs -> String
-mkWedge grades a b =
-  unlines
-    [ renderFn ("wedge_" <> a.name <> "_" <> b.name) [a.name, b.name] resGrad.name (renderStruct resGrad) | resGrad <- unstruct r grades
-    ]
-  where
-    r = wedge (mkVec a 0) (mkVec b 1)
+binaryOp :: (KnownSignature σs) => String -> (Vec σs -> Vec σs -> Vec σs) -> [BStruct σs] -> BStruct σs -> BStruct σs -> Lines
+binaryOp name op rets a b =
+  renderFn
+    (intercalate "_" [name, a.name, b.name])
+    [a.name, b.name]
+    (projectInto (op (mkVec a 0) (mkVec b 1)) rets)
 
-mkAntiWedge :: forall σs. (KnownSignature σs) => [BStruct σs] -> BStruct σs -> BStruct σs -> String
-mkAntiWedge grades a b =
-  unlines
-    [ renderFn ("antiwedge_" <> a.name <> "_" <> b.name) [a.name, b.name] resGrad.name (renderStruct resGrad) | resGrad <- unstruct r grades
-    ]
-  where
-    r = regressive (mkVec a 0) (mkVec b 1)
+[w, x, y] = basisVectors :: [Vec PGA2D]
 
-mkInner :: forall σs. (KnownSignature σs) => [BStruct σs] -> BStruct σs -> BStruct σs -> String
-mkInner grades a b =
-  unlines
-    [ renderFn ("lcontr_" <> a.name <> "_" <> b.name) [a.name, b.name] resGrad.name (renderStruct resGrad) | resGrad <- unstruct r grades
-    ]
+scalar, line, point, pscalar, motor :: BStruct PGA2D
+scalar = Struct "Scalar" [("s", 1)]
+line = Struct "Line" [("w", w), ("x", x), ("y", y)]
+point = Struct "Point" [("wx", w * x), ("wy", w * y), ("xy", x * y)]
+pscalar = Struct "PScalar" [("wxy", w * x * y)]
+motor = Struct "Motor" (scalar.fields <> point.fields)
+
+flector = Struct "Flector" (line.fields <> pscalar.fields)
+
+structsPga2d :: [BStruct PGA2D]
+structsPga2d = [scalar, line, point, pscalar, motor, flector]
+
+type UnaryOpsTable σs = [(String, Vec σs -> Vec σs, [BStruct σs])]
+
+renderUnaryOps :: (KnownSignature σs) => [BStruct σs] -> UnaryOpsTable σs -> IO ()
+renderUnaryOps rets ops = do
+  putStrLn "//// unary ops ////"
+  forM_ ops $ \(opname, op, args) -> do
+    putStrLn $ "// " <> opname <> " //"
+    forM_ args $ \arg ->
+      putStrLn . unlines $ unaryOp opname op rets arg
+
+type BinaryOpsTable σs = [(String, Vec σs -> Vec σs -> Vec σs, [(BStruct σs, BStruct σs)])]
+
+renderBinaryOps :: (KnownSignature σs) => [BStruct σs] -> BinaryOpsTable σs -> IO ()
+renderBinaryOps rets ops = do
+  putStrLn "//// binary ops ////"
+  forM_ ops $ \(opname, op, args) -> do
+    putStrLn $ "// " <> opname <> " //"
+    forM_ args $ \(a, b) ->
+      putStrLn . unlines $ binaryOp opname op rets a b
+
+unaryOpsPga2d :: UnaryOpsTable PGA2D
+unaryOpsPga2d =
+  [ ("squared_norm", \v -> rev v * v, [scalar, line, point, motor, flector]), -- Null for Pseudoscalar
+    ("componentwise_squared_norm", \v -> mkScalar $ cdot v v, structsPga2d),
+    ("reverse", rev, [motor, flector]),
+    ("negate", negate, structsPga2d),
+    ("dual", rcompl, [line, point])
+  ]
+
+binaryOpsPga2d :: BinaryOpsTable PGA2D
+binaryOpsPga2d =
+  [ ("plus", (+), [(a, a) | a <- structsPga2d]),
+    ("minus", (-), [(a, a) | a <- structsPga2d]),
+    ("scale", (*), [(scalar, a) | a <- structsPga2d]),
+    ("meet", wedge, [(line, line)]),
+    ("join", regressive, [(point, point), (point, line)]),
+    ("sandwich", \a op -> hat op * a * rev op, (liftA2 (,) ops ops)),
+    ("compose", (*), [(a, b) | a <- ops, b <- ops]),
+    ("drop", lcontr, [(line, point)])
+  ]
   where
-    r = lcontr (mkVec a 0) (mkVec b 1)
+    ops = [line, point, motor, flector]
 
 main :: IO ()
 main = do
-  forM_ (pairs grades) $ \(a, bs) -> do
-    let va = mkVec a 0
-    putStrLn $ "// " <> a.name <> " // " <> show va
-    putStrLn $ mkNormsquared grades a
-    forM_ bs $ \b -> do
-      putStrLn $ "// " <> a.name <> " x " <> b.name
-      putStrLn $ mkWedge grades a b
-      putStrLn $ mkAntiWedge grades a b
-      putStrLn $ mkInner grades a b
+  renderUnaryOps structsPga2d unaryOpsPga2d
+  renderBinaryOps structsPga2d binaryOpsPga2d

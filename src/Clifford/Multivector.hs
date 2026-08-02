@@ -14,6 +14,7 @@ module Clifford.Multivector
     normSquared,
     gradeProject,
     wedge,
+    hat,
     rcompl,
     lcompl,
     regressive,
@@ -273,7 +274,7 @@ basisVectors = go signatureVal id
   where
     go :: forall σs' k. SSignature σs' -> (MV σs' a -> k) -> [k]
     go SSNil _ = []
-    go (SSCons _ σs) k = k (_zero σs :+ _one σs) : (go σs (k . (:+ _zero σs)))
+    go (SSCons _ σs) k = k (_zero σs :+ _one σs) : go σs (k . (:+ _zero σs))
 
 mvfold :: forall σs coeff a. (Eq coeff, Num coeff) => Notation coeff [Int] a -> MV σs coeff -> a
 mvfold n@(Notation {..}) mv = foldTerms n positiveTerm (toBasisList mv)
