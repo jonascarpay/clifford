@@ -37,13 +37,27 @@ data Struct a = Struct
   { name :: String,
     fields :: [(String, a)]
   }
-  deriving stock (Functor, Foldable, Traversable, Eq)
+  deriving stock (Functor, Foldable, Traversable, Eq, Show)
 
 type BStruct σs = Struct (Vec σs)
 
 type RStruct = Struct (Polynomial Int Var)
 
 type Vec σs = SymbolicMultivector σs Var
+
+-- fromDual :: MV σs a -> MV σs a -> MV (Degenerate :* σs) a
+-- fromDual = (:+)
+--
+-- toDual :: MV (Degenerate :* σs) a -> (MV σs a, MV σs a)
+-- toDual (a :+ b) = (a, b)
+
+-- | The metric dot product.
+--
+-- The reverse is what makes @dot a a@ agree with the scalar part of
+-- @squared_norm a@ (which is @rev a * a@); a bare left contraction disagrees
+-- in sign on grades 2 and 3.
+dot :: (Num a, KnownSignature σs) => MV σs a -> MV σs a -> MV σs a
+dot a b = lcontr (rev a) b
 
 nullStruct :: Struct σs
 nullStruct = Struct "Null" []
@@ -139,11 +153,83 @@ renderBinaryOps rets ops = do
     forM_ args $ \(a, b) ->
       putStrLn . unlines $ binaryOp opname op rets a b
 
+vga2d :: IO ()
+vga2d = do
+  renderUpcasts structs
+  renderUnaryOps structs unaryOps
+  renderBinaryOps structs binaryOps
+  where
+    [x, y] = basisVectors :: [Vec VGA2D]
+
+    scalar, vector, pscalar, rotor :: BStruct VGA2D
+    scalar = Struct "Scalar" [("s", 1)]
+    vector = Struct "Vector" [("x", x), ("y", y)]
+    pscalar = Struct "PScalar" [("xy", x * y)]
+    rotor = Struct "Rotor" (scalar.fields <> pscalar.fields)
+
+    structs = [scalar, vector, pscalar, rotor]
+    ops = [vector, rotor]
+
+    unaryOps :: UnaryOpsTable VGA2D
+    unaryOps =
+      [ ("squared_norm", \v -> rev v * v, structs),
+        ("reverse", rev, [rotor]),
+        ("negate", negate, structs)
+      ]
+
+    binaryOps :: BinaryOpsTable VGA2D
+    binaryOps =
+      [ ("plus", (+), [(a, a) | a <- structs]),
+        ("minus", (-), [(a, a) | a <- structs]),
+        ("scale", (*), [(scalar, a) | a <- structs]),
+        ("wedge", wedge, [(vector, vector)]),
+        ("sandwich", \a op -> hat op * a * rev op, [(a, rotor) | a <- ops]),
+        ("compose", (*), [(rotor, rotor)]),
+        ("dot", dot, [(vector, vector)])
+      ]
+
+vga3d :: IO ()
+vga3d = do
+  renderUpcasts structs
+  renderUnaryOps structs unaryOps
+  renderBinaryOps structs binaryOps
+  where
+    [x, y, z] = basisVectors :: [Vec VGA3D]
+
+    scalar, vector, bivector, pscalar, rotor :: BStruct VGA3D
+    scalar = Struct "Scalar" [("s", 1)]
+    vector = Struct "Vector" [("x", x), ("y", y), ("z", z)]
+    bivector = Struct "Bivector" [("yz", y * z), ("zx", z * x), ("xy", x * y)]
+    pscalar = Struct "PScalar" [("xyz", x * y * z)]
+    rotor = Struct "Rotor" (scalar.fields <> bivector.fields)
+
+    structs = [scalar, vector, bivector, pscalar, rotor]
+    ops = [vector, bivector, rotor]
+
+    unaryOps :: UnaryOpsTable VGA3D
+    unaryOps =
+      [ ("squared_norm", \v -> rev v * v, structs),
+        ("reverse", rev, [bivector, rotor]),
+        ("negate", negate, structs),
+        ("dual", rcompl, [vector, bivector])
+      ]
+
+    binaryOps :: BinaryOpsTable VGA3D
+    binaryOps =
+      [ ("plus", (+), [(a, a) | a <- structs]),
+        ("minus", (-), [(a, a) | a <- structs]),
+        ("scale", (*), [(scalar, a) | a <- structs]),
+        ("wedge", wedge, [(vector, vector), (vector, bivector), (bivector, vector)]),
+        ("sandwich", \a op -> hat op * a * rev op, [(a, rotor) | a <- ops]),
+        ("compose", (*), [(rotor, rotor)]),
+        ("dot", dot, [(vector, vector), (vector, bivector), (bivector, bivector)])
+      ]
+
 pga2d :: IO ()
 pga2d = do
   renderUpcasts structs
-  renderUnaryOps structs unaryOpsPga2d
-  renderBinaryOps structs binaryOpsPga2d
+  renderUnaryOps structs unaryOps
+  renderBinaryOps structs binaryOps
   where
     [w, x, y] = basisVectors :: [Vec PGA2D]
 
@@ -158,20 +244,20 @@ pga2d = do
     structs = [scalar, line, point, pscalar, motor, flector]
     ops = [line, point, motor, flector]
 
-    unaryOpsPga2d :: UnaryOpsTable PGA2D
-    unaryOpsPga2d =
+    unaryOps :: UnaryOpsTable PGA2D
+    unaryOps =
       [ ("weight_squared_norm", \v -> rev v * v, [scalar, line, point, motor, flector]), -- Null for Pseudoscalar
         ("componentwise_squared_norm", \v -> mkScalar (cdot v v), structs),
         ("bulk_squared_norm", \v -> rev (rcompl v) * (rcompl v), [line, point, motor, flector, pscalar]), -- null for scalar
         ("weight", weight, [scalar, line, point, motor, flector]), -- null for pseudoscalar
         ("bulk", bulk, [line, point, pscalar, motor, flector]), -- null for scalar
-        ("reverse", rev, structs),
+        ("reverse", rev, [scalar, line, point, motor, flector]), -- redundant with negate for pseudoscalar
         ("negate", negate, structs),
         ("dual", rcompl, [line, point]) -- what's the proper metric norm?
       ]
 
-    binaryOpsPga2d :: BinaryOpsTable PGA2D
-    binaryOpsPga2d =
+    binaryOps :: BinaryOpsTable PGA2D
+    binaryOps =
       [ ("plus", (+), [(a, a) | a <- structs]),
         ("minus", (-), [(a, a) | a <- structs]),
         ("scale", (*), [(scalar, a) | a <- structs]),
@@ -179,14 +265,14 @@ pga2d = do
         ("join", regressive, [(point, point), (point, line), (line, point)]),
         ("sandwich", \a op -> hat op * a * rev op, (liftA2 (,) ops ops)),
         ("compose", (*), [(a, b) | a <- ops, b <- ops]),
-        ("inner", lcontr, [(line, point), (line, line)])
+        ("inner", dot, [(line, point), (line, line)])
       ]
 
 pga3d :: IO ()
 pga3d = do
   renderUpcasts structs
-  renderUnaryOps structs unaryOpsPga3d
-  renderBinaryOps structs binaryOpsPga3d
+  renderUnaryOps structs unaryOps
+  renderBinaryOps structs binaryOps
   where
     [w, x, y, z] = basisVectors :: [Vec PGA3D]
 
@@ -203,20 +289,20 @@ pga3d = do
     structs = [scalar, plane, line, point, pscalar, dualScalar, motor, flector]
     ops = [plane, line, point, motor, flector]
 
-    unaryOpsPga3d :: UnaryOpsTable PGA3D
-    unaryOpsPga3d =
+    unaryOps :: UnaryOpsTable PGA3D
+    unaryOps =
       [ ("weight_squared_norm", \v -> rev v * v, [scalar, plane, line, point, motor, flector]), -- Null for Pseudoscalar
         ("componentwise_squared_norm", \v -> mkScalar (cdot v v), structs),
         ("bulk_squared_norm", \v -> rev (rcompl v) * rcompl v, [plane, line, point, pscalar, motor, flector]), -- null for scalar
         ("weight", weight, [scalar, plane, line, point, dualScalar, motor, flector]), -- null for pseudoscalar
         ("bulk", bulk, [plane, line, point, pscalar, dualScalar, motor, flector]), -- null for scalar
-        ("reverse", rev, structs),
+        ("reverse", rev, [scalar, plane, line, point, dualScalar, motor, flector]), -- identity for pseudoscalar
         ("negate", negate, structs),
         ("dual", rcompl, [plane, line, point])
       ]
 
-    binaryOpsPga3d :: BinaryOpsTable PGA3D
-    binaryOpsPga3d =
+    binaryOps :: BinaryOpsTable PGA3D
+    binaryOps =
       [ ("plus", (+), [(a, a) | a <- structs]),
         ("minus", (-), [(a, a) | a <- structs]),
         ("scale", (*), [(scalar, a) | a <- structs]),
@@ -224,14 +310,16 @@ pga3d = do
         ("join", regressive, [(point, point), (point, line), (line, point), (point, plane), (plane, point), (line, line)]),
         ("sandwich", \a op -> hat op * a * rev op, liftA2 (,) ops ops),
         ("compose", (*), [(a, b) | a <- ops, b <- ops]),
-        ("inner", lcontr, [(plane, line), (plane, point), (line, point), (plane, plane), (line, line), (point, point)])
+        ("inner", dot, [(plane, line), (plane, point), (line, point), (plane, plane), (line, line), (point, point)])
       ]
 
 main :: IO ()
 main = do
   args <- getArgs
   case args of
-    ["pga3d"] -> pga3d
+    ["vga2d"] -> vga2d
+    ["vga3d"] -> vga3d
     ["pga2d"] -> pga2d
+    ["pga3d"] -> pga3d
     [] -> pga2d
-    _ -> die "usage: clifford-exe [pga2d|pga3d]"
+    _ -> die $ "usage: clifford-exe [vga2d|vga3d|pga2d|pga3d]"
