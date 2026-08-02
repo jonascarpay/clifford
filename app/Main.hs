@@ -14,6 +14,7 @@ import Clifford.SymbolicMultivector
 import Control.Monad
 import Data.Foldable
 import Data.List (intercalate)
+import Data.Maybe (isJust, mapMaybe)
 import Data.Set (Set)
 import Data.Set qualified as Set
 
@@ -35,7 +36,7 @@ data Struct a = Struct
   { name :: String,
     fields :: [(String, a)]
   }
-  deriving stock (Functor, Foldable, Traversable)
+  deriving stock (Functor, Foldable, Traversable, Eq)
 
 type BStruct σs = Struct (Vec σs)
 
@@ -43,19 +44,21 @@ type RStruct = Struct (Polynomial Int Var)
 
 type Vec σs = SymbolicMultivector σs Var
 
+nullStruct :: Struct σs
+nullStruct = Struct "Null" []
+
 projectInto :: forall σs. Vec σs -> [BStruct σs] -> RStruct
-projectInto src = if Set.null srcSupport then error "Empty source multivector" else go
+projectInto src cands
+  | isJust (projectOnto src nullStruct) = error "Vacuous source multivector"
+  | otherwise = case mapMaybe (projectOnto src) cands of
+      [] -> error $ "No candidate struct represent " <> show src
+      c : _ -> c
+
+projectOnto :: forall σs. Vec σs -> BStruct σs -> Maybe (RStruct)
+projectOnto src dst = if support src `Set.isSubsetOf` (mconcat $ support <$> toList dst) then Just (cdot src <$> dst) else Nothing
   where
     support :: (Eq a, Num a) => Multivector σs a -> Set [Int]
     support = Set.fromList . fmap snd . toBasisList
-    srcSupport = support src
-    go :: [BStruct σs] -> RStruct
-    go [] = error $ "No candidate struct represent " <> show src
-    go (c : cs) =
-      let cSup = mconcat $ support <$> toList c
-       in if srcSupport `Set.isSubsetOf` cSup
-            then cdot src <$> c
-            else go cs
 
 mkVec :: (KnownSignature σs) => Struct (Vec σs) -> Int -> Vec σs
 mkVec s ix = sum $ (\(arg, b) -> svar (Var ix arg) * b) <$> s.fields
@@ -92,6 +95,9 @@ renderFn name args ret =
       args' = intercalate ", " (fmap (\(s, n) -> "a" <> show n <> ": " <> s <> "<T>") (zip args [0 :: Int ..]))
    in "#[rustfmt::skip]" : braced header (renderStruct ret)
 
+upcast :: (KnownSignature σs) => BStruct σs -> BStruct σs -> Maybe Lines
+upcast from to = renderFn (intercalate "_" ["upcast", from.name, to.name]) [from.name] <$> projectOnto (mkVec from 0) to
+
 unaryOp :: (KnownSignature σs) => String -> (Vec σs -> Vec σs) -> [BStruct σs] -> BStruct σs -> Lines
 unaryOp name op rets a =
   renderFn
@@ -119,6 +125,12 @@ flector = Struct "Flector" (line.fields <> pscalar.fields)
 
 structsPga2d :: [BStruct PGA2D]
 structsPga2d = [scalar, line, point, pscalar, motor, flector]
+
+renderUpcasts :: (KnownSignature σs) => [BStruct σs] -> IO ()
+renderUpcasts structs = do
+  putStrLn "//// upcasts ////"
+  forM_ [ls | from <- structs, to <- structs, from /= to, Just ls <- [upcast from to]] $ \ls ->
+    putStrLn . unlines $ ls
 
 type UnaryOpsTable σs = [(String, Vec σs -> Vec σs, [BStruct σs])]
 
@@ -167,9 +179,9 @@ binaryOpsPga2d =
   ]
   where
     ops = [line, point, motor, flector]
-    grades = [scalar, line, point, pscalar]
 
 main :: IO ()
 main = do
+  renderUpcasts structsPga2d
   renderUnaryOps structsPga2d unaryOpsPga2d
   renderBinaryOps structsPga2d binaryOpsPga2d
