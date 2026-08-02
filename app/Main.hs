@@ -120,7 +120,7 @@ renderPoly poly =
 
 renderFn :: String -> [String] -> RStruct -> Lines
 renderFn name args ret =
-  let header = concat ["pub fn ", name, "<T: Ring>(", args', ") -> ", ret.name, "<T>"]
+  let header = concat ["pub fn ", name, "<T: Ring + Copy>(", args', ") -> ", ret.name, "<T>"]
       args' = intercalate ", " (fmap (\(s, n) -> "a" <> show n <> ": " <> s <> "<T>") (zip args [0 :: Int ..]))
    in "#[rustfmt::skip]" : braced header (renderStruct ret)
 
