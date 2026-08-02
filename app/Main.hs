@@ -2,7 +2,6 @@
 {-# LANGUAGE DerivingStrategies #-}
 {-# LANGUAGE OverloadedRecordDot #-}
 {-# OPTIONS_GHC -Wno-incomplete-uni-patterns #-}
-{-# OPTIONS_GHC -Wno-missing-signatures #-}
 
 module Main (main) where
 
@@ -17,6 +16,8 @@ import Data.List (intercalate)
 import Data.Maybe (isJust, mapMaybe)
 import Data.Set (Set)
 import Data.Set qualified as Set
+import System.Environment (getArgs)
+import System.Exit (die)
 
 type Lines = [String]
 
@@ -67,7 +68,7 @@ renderStruct :: RStruct -> Lines
 renderStruct rs = braced rs.name $ (\(f, v) -> f <> ": " <> renderPoly v <> ",") <$> rs.fields
 
 renderPoly :: Polynomial Int Var -> String
-renderPoly p =
+renderPoly poly =
   pfold
     ( Notation
         { zero = showString "T::zero()",
@@ -86,7 +87,7 @@ renderPoly p =
           isUnit = (== 1)
         }
     )
-    p
+    poly
     ""
 
 renderFn :: String -> [String] -> RStruct -> Lines
@@ -111,20 +112,6 @@ binaryOp name op rets a b =
     (intercalate "_" [name, a.name, b.name])
     [a.name, b.name]
     (projectInto (op (mkVec a 0) (mkVec b 1)) rets)
-
-[w, x, y] = basisVectors :: [Vec PGA2D]
-
-scalar, line, point, pscalar, motor :: BStruct PGA2D
-scalar = Struct "Scalar" [("s", 1)]
-line = Struct "Line" [("w", w), ("x", x), ("y", y)]
-point = Struct "Point" [("wx", w * x), ("wy", w * y), ("xy", x * y)]
-pscalar = Struct "PScalar" [("wxy", w * x * y)]
-motor = Struct "Motor" (scalar.fields <> point.fields)
-
-flector = Struct "Flector" (line.fields <> pscalar.fields)
-
-structsPga2d :: [BStruct PGA2D]
-structsPga2d = [scalar, line, point, pscalar, motor, flector]
 
 renderUpcasts :: (KnownSignature σs) => [BStruct σs] -> IO ()
 renderUpcasts structs = do
@@ -152,36 +139,99 @@ renderBinaryOps rets ops = do
     forM_ args $ \(a, b) ->
       putStrLn . unlines $ binaryOp opname op rets a b
 
-unaryOpsPga2d :: UnaryOpsTable PGA2D
-unaryOpsPga2d =
-  [ ("weight_squared_norm", \v -> rev v * v, [scalar, line, point, motor, flector]), -- Null for Pseudoscalar
-    ("componentwise_squared_norm", \v -> mkScalar (cdot v v), structsPga2d),
-    ("bulk_squared_norm", \v -> rev (rcompl v) * (rcompl v), [line, point, motor, flector, pscalar]), -- null for scalar
-    ("weight", weight, [scalar, line, point, motor, flector]), -- null for pseudoscalar
-    ("bulk", bulk, [line, point, pscalar, motor, flector]), -- null for scalar
-    ("reverse", rev, structsPga2d),
-    ("negate", negate, structsPga2d),
-    ("dual", rcompl, [line, point]) -- what's the proper metric norm?
-  ]
+pga2d :: IO ()
+pga2d = do
+  renderUpcasts structs
+  renderUnaryOps structs unaryOpsPga2d
+  renderBinaryOps structs binaryOpsPga2d
   where
+    [w, x, y] = basisVectors :: [Vec PGA2D]
 
-binaryOpsPga2d :: BinaryOpsTable PGA2D
-binaryOpsPga2d =
-  [ ("plus", (+), [(a, a) | a <- structsPga2d]),
-    ("minus", (-), [(a, a) | a <- structsPga2d]),
-    ("scale", (*), [(scalar, a) | a <- structsPga2d]),
-    ("meet", wedge, [(line, line), (line, point), (point, line)]),
-    ("join", regressive, [(point, point), (point, line), (line, point)]),
-    ("sandwich", \a op -> hat op * a * rev op, (liftA2 (,) ops ops)),
-    ("compose", (*), [(a, b) | a <- ops, b <- ops]),
-    ("drop", lcontr, [(line, point)]),
-    ("dot", lcontr, [(line, line)])
-  ]
-  where
+    scalar, line, point, pscalar, motor, flector :: BStruct PGA2D
+    scalar = Struct "Scalar" [("s", 1)]
+    line = Struct "Line" [("w", w), ("x", x), ("y", y)]
+    point = Struct "Point" [("wx", w * x), ("wy", w * y), ("xy", x * y)]
+    pscalar = Struct "PScalar" [("wxy", w * x * y)]
+    motor = Struct "Motor" (scalar.fields <> point.fields)
+    flector = Struct "Flector" (line.fields <> pscalar.fields)
+
+    structs = [scalar, line, point, pscalar, motor, flector]
     ops = [line, point, motor, flector]
+
+    unaryOpsPga2d :: UnaryOpsTable PGA2D
+    unaryOpsPga2d =
+      [ ("weight_squared_norm", \v -> rev v * v, [scalar, line, point, motor, flector]), -- Null for Pseudoscalar
+        ("componentwise_squared_norm", \v -> mkScalar (cdot v v), structs),
+        ("bulk_squared_norm", \v -> rev (rcompl v) * (rcompl v), [line, point, motor, flector, pscalar]), -- null for scalar
+        ("weight", weight, [scalar, line, point, motor, flector]), -- null for pseudoscalar
+        ("bulk", bulk, [line, point, pscalar, motor, flector]), -- null for scalar
+        ("reverse", rev, structs),
+        ("negate", negate, structs),
+        ("dual", rcompl, [line, point]) -- what's the proper metric norm?
+      ]
+
+    binaryOpsPga2d :: BinaryOpsTable PGA2D
+    binaryOpsPga2d =
+      [ ("plus", (+), [(a, a) | a <- structs]),
+        ("minus", (-), [(a, a) | a <- structs]),
+        ("scale", (*), [(scalar, a) | a <- structs]),
+        ("meet", wedge, [(line, line), (line, point), (point, line)]),
+        ("join", regressive, [(point, point), (point, line), (line, point)]),
+        ("sandwich", \a op -> hat op * a * rev op, (liftA2 (,) ops ops)),
+        ("compose", (*), [(a, b) | a <- ops, b <- ops]),
+        ("inner", lcontr, [(line, point), (line, line)])
+      ]
+
+pga3d :: IO ()
+pga3d = do
+  renderUpcasts structs
+  renderUnaryOps structs unaryOpsPga3d
+  renderBinaryOps structs binaryOpsPga3d
+  where
+    [w, x, y, z] = basisVectors :: [Vec PGA3D]
+
+    scalar, plane, line, point, pscalar, dualScalar, motor, flector :: BStruct PGA3D
+    scalar = Struct "Scalar" [("s", 1)]
+    plane = Struct "Plane" [("w", w), ("x", x), ("y", y), ("z", z)]
+    line = Struct "Line" [("wx", w * x), ("wy", w * y), ("wz", w * z), ("xy", x * y), ("xz", x * z), ("yz", y * z)]
+    point = Struct "Point" [("wxy", w * x * y), ("wxz", w * x * z), ("wyz", w * y * z), ("xyz", x * y * z)]
+    pscalar = Struct "PScalar" [("wxyz", w * x * y * z)]
+    dualScalar = Struct "DualScalar" (scalar.fields <> pscalar.fields)
+    motor = Struct "Motor" (scalar.fields <> line.fields <> pscalar.fields)
+    flector = Struct "Flector" (plane.fields <> point.fields)
+
+    structs = [scalar, plane, line, point, pscalar, dualScalar, motor, flector]
+    ops = [plane, line, point, motor, flector]
+
+    unaryOpsPga3d :: UnaryOpsTable PGA3D
+    unaryOpsPga3d =
+      [ ("weight_squared_norm", \v -> rev v * v, [scalar, plane, line, point, motor, flector]), -- Null for Pseudoscalar
+        ("componentwise_squared_norm", \v -> mkScalar (cdot v v), structs),
+        ("bulk_squared_norm", \v -> rev (rcompl v) * rcompl v, [plane, line, point, pscalar, motor, flector]), -- null for scalar
+        ("weight", weight, [scalar, plane, line, point, dualScalar, motor, flector]), -- null for pseudoscalar
+        ("bulk", bulk, [plane, line, point, pscalar, dualScalar, motor, flector]), -- null for scalar
+        ("reverse", rev, structs),
+        ("negate", negate, structs),
+        ("dual", rcompl, [plane, line, point])
+      ]
+
+    binaryOpsPga3d :: BinaryOpsTable PGA3D
+    binaryOpsPga3d =
+      [ ("plus", (+), [(a, a) | a <- structs]),
+        ("minus", (-), [(a, a) | a <- structs]),
+        ("scale", (*), [(scalar, a) | a <- structs]),
+        ("meet", wedge, [(plane, plane), (plane, line), (line, plane), (plane, point), (point, plane), (line, line)]),
+        ("join", regressive, [(point, point), (point, line), (line, point), (point, plane), (plane, point), (line, line)]),
+        ("sandwich", \a op -> hat op * a * rev op, liftA2 (,) ops ops),
+        ("compose", (*), [(a, b) | a <- ops, b <- ops]),
+        ("inner", lcontr, [(plane, line), (plane, point), (line, point), (plane, plane), (line, line), (point, point)])
+      ]
 
 main :: IO ()
 main = do
-  renderUpcasts structsPga2d
-  renderUnaryOps structsPga2d unaryOpsPga2d
-  renderBinaryOps structsPga2d binaryOpsPga2d
+  args <- getArgs
+  case args of
+    ["pga3d"] -> pga3d
+    ["pga2d"] -> pga2d
+    [] -> pga2d
+    _ -> die "usage: clifford-exe [pga2d|pga3d]"
