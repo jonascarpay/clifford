@@ -298,7 +298,8 @@ pga2d = do
     scalar, line, point, pscalar, motor, flector :: BStruct PGA2D
     scalar = Struct "Scalar" [("s", 1)]
     line = Struct "Line" [("w", w), ("x", x), ("y", y)]
-    point = Struct "Point" [("wx", w * x), ("wy", w * y), ("xy", x * y)]
+    -- Blades chosen so they line up with vga2d, i.e. converting to a point just adds a 1
+    point = Struct "Point" [("yw", y * w), ("wx", w * x), ("xy", x * y)]
     pscalar = Struct "PScalar" [("wxy", w * x * y)]
     motor = Struct "Motor" (scalar.fields <> point.fields)
     flector = Struct "Flector" (line.fields <> pscalar.fields)
@@ -357,8 +358,10 @@ pga3d = do
     scalar, plane, line, point, pscalar, dualScalar, motor, flector :: BStruct PGA3D
     scalar = Struct "Scalar" [("s", 1)]
     plane = Struct "Plane" [("w", w), ("x", x), ("y", y), ("z", z)]
-    line = Struct "Line" [("wx", w * x), ("wy", w * y), ("wz", w * z), ("xy", x * y), ("xz", x * z), ("yz", y * z)]
-    point = Struct "Point" [("wxy", w * x * y), ("wxz", w * x * z), ("wyz", w * y * z), ("xyz", x * y * z)]
+    -- The euclidean half is vga3d's Bivector
+    line = Struct "Line" [("wx", w * x), ("wy", w * y), ("wz", w * z), ("yz", y * z), ("zx", z * x), ("xy", x * y)]
+    -- Blades chosen so they line up with vga, i.e. converting to a point just adds a 1
+    point = Struct "Point" [("wzy", w * z * y), ("wxz", w * x * z), ("wyx", w * y * x), ("xyz", x * y * z)]
     pscalar = Struct "PScalar" [("wxyz", w * x * y * z)]
     dualScalar = Struct "DualScalar" (scalar.fields <> pscalar.fields)
     motor = Struct "Motor" (scalar.fields <> line.fields <> pscalar.fields)
