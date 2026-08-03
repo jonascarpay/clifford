@@ -25,6 +25,7 @@ module Clifford.Multivector
     gradeMap,
     bladeMap,
     liftMV2,
+    generateM,
     (/\),
     (\/),
     lcontr,
@@ -94,6 +95,7 @@ _zero sig = _sigReplicate sig 0
 _one :: (Num a) => SSignature σs -> MV σs a
 _one sig = _sigScalar sig 0 1
 
+-- | @liftA2@ for without the @KnownSignature@ constraint.
 liftMV2 :: forall σs a b c. (a -> b -> c) -> MV σs a -> MV σs b -> MV σs c
 liftMV2 f = go
   where
@@ -247,6 +249,18 @@ cdot :: (Num a) => MV σs a -> MV σs a -> a
 cdot (Scalar a) (Scalar b) = a * b
 cdot (a :+ b) (c :+ d) = cdot a c + cdot b d
 
+generateM :: forall σs m a. (Applicative m, KnownSignature σs) => ([Int] -> m a) -> m (Multivector σs a)
+generateM f = go 0 [] signatureVal
+  where
+    go :: Int -> [Int] -> SSignature σs' -> m (MV σs' a)
+    go _ grades SSNil = Scalar <$> f grades
+    go grade grades (SSCons _ ss) =
+      let !grade' = grade + 1
+       in liftA2
+            (:+)
+            (go grade' grades ss)
+            (go grade' (grade : grades) ss)
+
 -- | The non-zero components, as coefficient/blade pairs.
 --
 -- Ordered by grade, then lexicographically within each grade, e.g.
@@ -272,6 +286,8 @@ instance (Num a, KnownSignature σs) => Num (MV σs a) where
 instance (KnownSignature σs) => Applicative (MV σs) where
   pure = _sigReplicate signatureVal
   liftA2 = liftMV2
+
+-- TODO Monad instance!
 
 instance (Ord a, Num a, Show a) => Show (Multivector σs a) where
   showsPrec prec mv = mvfold (unicodeMath $ \bs _ -> showString $ 'e' : concatMap showSub bs) mv prec

@@ -7,23 +7,23 @@ module MultivectorSpec (spec) where
 
 import Clifford.Multivector (Multivector, basisBlades, basisVectors, lcompl, rcompl, rev, wedge)
 import Clifford.Signature (KnownSignature, PGA2D, VGA2D)
-import Clifford.SymbolicMultivector (StringVar, SymbolicMultivector, forGrades)
+import Clifford.SymbolicMultivector (StringVar, Subscripted (Subscript), SymbolicMultivector, generic)
 import Control.Monad (forM_)
 import Data.Foldable (for_)
 import Test.Hspec
 
-type TestMV σs = SymbolicMultivector σs (Int, Int)
+type TestMV σs = SymbolicMultivector σs Subscripted
 
-generic :: forall σs. (KnownSignature σs) => Int -> TestMV σs
-generic namespace = forGrades [(namespace, ix) | ix <- [0 ..]] (const True)
+mkVec :: (KnownSignature σs) => String -> TestMV σs
+mkVec = generic (const True) . Subscript
 
 type Vec = TestMV PGA2D
 
 -- Three free/independent generic multivectors
 a, b, c :: Vec
-a = generic 0
-b = generic 1
-c = generic 2
+a = mkVec "a"
+b = mkVec "b"
+c = mkVec "c"
 
 spec :: Spec
 spec = do

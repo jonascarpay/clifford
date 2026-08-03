@@ -5,6 +5,7 @@ module Clifford.SymbolicMultivector
   ( SymbolicMultivector,
     StringVar (..),
     svar,
+    generic,
     -- forGrades,
     -- forGrade,
     -- forBlades,
@@ -13,12 +14,11 @@ module Clifford.SymbolicMultivector
   )
 where
 
-import Clifford.Multivector (Multivector, bladeMap, gradeMap, mkScalar)
+import Clifford.Multivector (Multivector, generateM, mkScalar)
 import Clifford.Polynomial (Polynomial, pvar)
 import Clifford.Signature (KnownSignature)
 import Clifford.Util (toSub)
-import Data.Foldable (toList)
-import Data.List (elemIndex, findIndex, sortOn)
+import Control.Monad (liftM2)
 import Data.String (IsString (..))
 
 -- | A symbolic multivector is a multivector over a free commutative ring, i.e. a polynomial.
@@ -50,35 +50,24 @@ subscripts sym = Subscript sym <$> [1 ..]
 svar :: (KnownSignature σs, Ord var) => var -> SymbolicMultivector σs var
 svar = mkScalar . pvar
 
--- | Fill every slot the shape marks with a variable, taken from the list in order.
-generate :: (Ord var) => (Int -> var) -> Multivector σs Bool -> SymbolicMultivector σs var
-generate vars shape = bladeMap assign shape
-  where
-    table = sortOn (\bs -> (length bs, bs)) present
+newtype Fresh a = Fresh (Int -> (Int, a))
+  deriving stock (Functor)
 
-    present = [bs | (bs, True) <- toList (bladeMap (,) shape)]
+runFresh :: Fresh a -> a
+runFresh (Fresh m) = snd $ m 0
 
-    assign _ False = 0
-    assign bs True = maybe (error "impossible") (pvar . vars) (elemIndex bs table)
+fresh :: Fresh Int
+fresh = Fresh (\n -> seq n (n + 1, n))
 
--- -- Should we just make these return `Subscripted`?
--- forGrades ::
---   (Ord var, KnownSignature σs) =>
---   [var] ->
---   (Int -> Bool) ->
---   SymbolicMultivector σs var
--- forGrades vars p = generate vars $ gradeMap (\grade () -> p grade) (pure ())
+instance Applicative Fresh where
+  pure a = Fresh $ \n -> (n, a)
+  liftA2 = liftM2
 
--- forGrade ::
---   (Ord var, KnownSignature σs) =>
---   [var] ->
---   Int ->
---   SymbolicMultivector σs var
--- forGrade vars p = generate vars $ gradeMap (\grade () -> p == grade) (pure ())
+instance Monad Fresh where
+  Fresh a >>= f = Fresh $ \n ->
+    let (n', b) = a n
+        Fresh f' = f b
+     in f' n'
 
--- forBlades ::
---   (Ord var, KnownSignature σs) =>
---   ([Int] -> Bool) ->
---   [var] ->
---   SymbolicMultivector σs var
--- forBlades p ns = generate ns $ bladeMap (\blades () -> p blades) (pure ())
+generic :: (KnownSignature σs, Ord var) => ([Int] -> Bool) -> (Int -> var) -> SymbolicMultivector σs var
+generic p var = runFresh $ generateM $ \blades -> if p blades then pvar . var <$> fresh else pure 0
