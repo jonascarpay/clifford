@@ -6,7 +6,6 @@
 module MultivectorSpec (spec) where
 
 import Clifford.Multivector (Multivector, basisBlades, basisVectors, lcompl, mkScalar, rcompl, rev, subst, wedge)
-import Clifford.Polynomial (pvar)
 import Clifford.Signature (KnownSignature, PGA2D, VGA2D)
 import Clifford.SymbolicMultivector (StringVar, Subscripted (Subscript), SymbolicMultivector, generic)
 import Control.Monad (forM_)
