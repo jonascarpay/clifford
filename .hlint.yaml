@@ -13,3 +13,14 @@
 
 - ignore:
     name: Avoid lambda using `infix`
+
+- ignore:
+    name: Eta reduce
+
+- ignore:
+    name: Use tuple-section
+
+# Ignore `a * 1` in tests, it's a valid test
+- ignore:
+    name: Evaluate
+    within: [MultivectorSpec, PolynomialSpec]
