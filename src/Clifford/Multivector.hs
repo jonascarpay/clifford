@@ -22,6 +22,7 @@ module Clifford.Multivector
     regressive,
     mkScalar,
     cdot,
+    subst,
     gradeMap,
     bladeMap,
     liftMV2,
@@ -249,6 +250,19 @@ cdot :: (Num a) => MV σs a -> MV σs a -> a
 cdot (Scalar a) (Scalar b) = a * b
 cdot (a :+ b) (c :+ d) = cdot a c + cdot b d
 
+-- | Monad-style substitution of multivectors for coefficients.
+--
+-- @subst mkScalar == id@.
+subst :: forall σs a b. (Num b, KnownSignature σs) => (a -> MV σs b) -> MV σs a -> MV σs b
+subst f = go signatureVal id
+  where
+    go :: forall σs'. SSignature σs' -> (MV σs' b -> MV σs b) -> MV σs' a -> MV σs b
+    go SSNil _ (Scalar a) = f a
+    go (SSCons _ σs) k (a :+ b) = go σs k' a `plus` (k σ * go σs k' b)
+      where
+        k' a = k (a :+ _zero σs)
+        σ = _zero σs :+ _one σs
+
 generateM :: forall σs m a. (Applicative m, KnownSignature σs) => ([Int] -> m a) -> m (Multivector σs a)
 generateM f = go 0 [] signatureVal
   where
@@ -286,8 +300,6 @@ instance (Num a, KnownSignature σs) => Num (MV σs a) where
 instance (KnownSignature σs) => Applicative (MV σs) where
   pure = _sigReplicate signatureVal
   liftA2 = liftMV2
-
--- TODO Monad instance!
 
 instance (Ord a, Num a, Show a) => Show (Multivector σs a) where
   showsPrec prec mv = mvfold (unicodeMath $ \bs _ -> showString $ 'e' : concatMap showSub bs) mv prec

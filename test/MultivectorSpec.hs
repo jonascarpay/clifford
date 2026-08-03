@@ -5,7 +5,8 @@
 
 module MultivectorSpec (spec) where
 
-import Clifford.Multivector (Multivector, basisBlades, basisVectors, lcompl, rcompl, rev, wedge)
+import Clifford.Multivector (Multivector, basisBlades, basisVectors, lcompl, mkScalar, rcompl, rev, subst, wedge)
+import Clifford.Polynomial (pvar)
 import Clifford.Signature (KnownSignature, PGA2D, VGA2D)
 import Clifford.SymbolicMultivector (StringVar, Subscripted (Subscript), SymbolicMultivector, generic)
 import Control.Monad (forM_)
@@ -65,6 +66,10 @@ spec = do
           i = last blades
       for_ blades $ \m ->
         lcompl m * m `shouldBe` i
+
+  describe "supst" $
+    it "has mkScalar as a right unit" $
+      subst mkScalar a `shouldBe` a
 
   describe "show" $ do
     forM_ showExamples $ \(val, str) -> it str $ show val `shouldBe` str
