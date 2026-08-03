@@ -8,9 +8,7 @@ author:          Jonas Carpay
 maintainer:      Jonas Carpay <jonascarpay@gmail.com>
 copyright:       2026 Jonas Carpay
 tested-with:
-  GHC ==9.2.8
-   || ==9.4.8
-   || ==9.6.7
+  GHC ==9.6.7
    || ==9.8.4
    || ==9.10.3
    || ==9.12.4
@@ -29,7 +27,7 @@ extra-doc-files:
 --   location: git://github.com/FIXME/clifford.git
 
 common common-options
-  build-depends:    base >=4.16 && <5
+  build-depends:    base >=4.18 && <5
   default-language: GHC2021
   ghc-options:
     -Wall -Wcompat -Widentities -Wincomplete-uni-patterns

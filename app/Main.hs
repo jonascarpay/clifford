@@ -83,8 +83,8 @@ projectInto src cands
       [] -> error $ "No candidate struct represent " <> show src
       c : _ -> c
 
-projectOnto :: forall σs. Vec σs -> BStruct σs -> Maybe (RStruct)
-projectOnto src dst = if support src `Set.isSubsetOf` (mconcat $ support <$> toList dst) then Just (cdot src <$> dst) else Nothing
+projectOnto :: forall σs. Vec σs -> BStruct σs -> Maybe RStruct
+projectOnto src dst = if support src `Set.isSubsetOf` mconcat (support <$> toList dst) then Just (cdot src <$> dst) else Nothing
   where
     support :: (Eq a, Num a) => Multivector σs a -> Set [Int]
     support = Set.fromList . fmap snd . toBasisList
@@ -333,7 +333,7 @@ pga2d = do
     unaryOps =
       [ ("weight_squared_norm", \v -> rev v * v, [scalar, line, point, motor, flector]), -- Null for Pseudoscalar
         ("componentwise_squared_norm", \v -> mkScalar (cdot v v), structs),
-        ("bulk_squared_norm", \v -> rev (rcompl v) * (rcompl v), [line, point, motor, flector, pscalar]), -- null for scalar
+        ("bulk_squared_norm", \v -> rev (rcompl v) * rcompl v, [line, point, motor, flector, pscalar]), -- null for scalar
         ("weight", weight, [scalar, line, point, motor, flector]), -- null for pseudoscalar
         ("bulk", bulk, [line, point, pscalar, motor, flector]), -- null for scalar
         ("reverse", rev, [scalar, line, point, motor, flector]), -- redundant with negate for pseudoscalar
@@ -348,7 +348,7 @@ pga2d = do
         ("scale", (*), [(scalar, a) | a <- structs]),
         ("meet", wedge, [(line, line), (line, point), (point, line)]),
         ("join", regressive, [(point, point), (point, line), (line, point)]),
-        ("sandwich", \a op -> hat op * a * rev op, (liftA2 (,) ops ops)),
+        ("sandwich", \a op -> hat op * a * rev op, liftA2 (,) ops ops),
         ("compose", (*), [(a, b) | a <- ops, b <- ops]),
         ("inner", dot, [(line, point), (line, line)])
       ]
@@ -434,4 +434,4 @@ main = do
     ["pga2d"] -> pga2d
     ["pga3d"] -> pga3d
     [] -> pga2d
-    _ -> die $ "usage: clifford-exe [vga2d|vga3d|pga2d|pga3d]"
+    _ -> die "usage: clifford-exe [vga2d|vga3d|pga2d|pga3d]"
